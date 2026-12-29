@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EoGIS Conquest</title>
+<meta name="theme-color" content="#1c0f0c">
+<script>
+// Online only: makes the page installable as an app. The downloaded file does without it.
+if (/^https?:$/.test(location.protocol)) {
+  for (const [rel, href] of [['manifest', 'manifest.webmanifest'], ['apple-touch-icon', 'icons/apple-180.png']]) document.head.append(Object.assign(document.createElement('link'), { rel, href }));
+  addEventListener('load', () => navigator.serviceWorker?.register('sw.js').catch(() => {}));
+}
+</script>
 <style>/*APP_CSS*/</style>
 </head>
 <body>
