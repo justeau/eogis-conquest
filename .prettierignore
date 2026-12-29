@@ -1,0 +1,8 @@
+EoGIS-Conquest.html
+art/
+docs/
+icons/
+post/
+src/vendor/
+src/rules/map.js
+*.md
