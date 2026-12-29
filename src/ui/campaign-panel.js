@@ -1,21 +1,23 @@
 const heroCard = hero => {
-  const b = bonus(hero),
-    own = hero.f === campaign.me;
+  const own = hero.f === campaign.me;
+  const movesLeft = hero.mv
+    ? plural(hero.mv, 'déplacement') + (hero.mv > 1 ? ' restants' : ' restant')
+    : 'plus de déplacement cette semaine';
+  const skill = ([k, n]) =>
+    `<p><b>${SKILLS[k][0]}${n > 1 ? ' ' + n : ''}.</b> ${SKILLS[k][1]}${n > 1 ? ', ' + n + ' fois' : ''}.</p>`;
+  const artefact = k => `<p><b>${ARTS[k][0]}.</b> ${ARTS[k][1]}.</p>`;
   return `<h4 class="who"><svg viewBox="-30 -62 62 66" aria-hidden="true">${lordFigure(hero.f)}</svg>${hero.name}</h4>
-    <p class="sub">Niveau ${hero.lvl}, ${hero.xp} sur ${xpFor(hero.lvl)} d’expérience${own ? `, ${hero.mv ? plural(hero.mv, 'déplacement') + (hero.mv > 1 ? ' restants' : ' restant') : 'plus de déplacement cette semaine'}` : ''}</p>${armyIcons(own ? list(hero) : [])}${Object.entries(
-      hero.sk,
-    )
-      .map(
-        ([k, n]) =>
-          `<p><b>${SKILLS[k][0]}${n > 1 ? ' ' + n : ''}.</b> ${SKILLS[k][1]}${n > 1 ? ', ' + n + ' fois' : ''}.</p>`,
-      )
-      .join('')}${hero.arts.map(k => `<p><b>${ARTS[k][0]}.</b> ${ARTS[k][1]}.</p>`).join('')}`;
+    <p class="sub">Niveau ${hero.lvl}, ${hero.xp} sur ${xpFor(hero.lvl)} d’expérience${own ? `, ${movesLeft}` : ''}</p>
+    ${armyIcons(own ? list(hero) : [])}
+    ${Object.entries(hero.sk).map(skill).join('')}
+    ${hero.arts.map(artefact).join('')}`;
 };
 // The hero who would act on the selected land: the chosen one if possible, else any that can.
 function heroFor(k) {
   if (chosenHero && chosenHero.at && moves(campaign, chosenHero).has(k)) return chosenHero;
   return lords(campaign, campaign.me).find(hero => moves(campaign, hero).has(k)) || null;
 }
+// The panel about the selected land: who holds it, what can be done now, who defends it.
 function drawPanel() {
   const el = $('panel'),
     tip = panelNote ? `<p class="note">${panelNote}</p>` : '';
@@ -54,10 +56,20 @@ function drawPanel() {
     : typeof land.loot === 'string'
       ? `<p><b>Trésor gardé : ${ARTS[land.loot][0]}.</b> ${ARTS[land.loot][1]}.</p>`
       : `<p>Butin : ${land.loot}${GOLD}</p>`;
+  const owner = isMine ? 'À vous' : land.o ? FACTIONS[land.o].name : 'Territoire libre',
+    [groupName, groupGold] = GROUPS[group];
   el.innerHTML = `${tip}<h3>${landInfo(key).name}</h3>
-    <p class="sub">${landInfo(key).city}${GREAT.includes(key) ? ', grande cité' : ''}. ${isMine ? 'À vous' : land.o ? FACTIONS[land.o].name : 'Territoire libre'}, ${yields(key)}${GOLD} par semaine.</p>
-  ${act ? `<div class="acts">${act}</div>` : ''}${info}${heroHere && isMine ? heroCard(heroHere) : ''}${loot}<h4>${isMine ? 'Garnison' : 'Défenseurs'}</h4>${heroHere && !isMine ? `<p>${heroHere.name}, niveau ${heroHere.lvl}, commande sur place.</p>` : ''}${armyIcons(isMine ? defendersOnly(key) : defenders(campaign, key))}<p class="sub">${GROUPS[group][0]} : ${held} sur ${all.length} à vous. Les tenir toutes rapporte ${GROUPS[group][1]}${GOLD} de plus.</p>`;
+    <p class="sub">${landInfo(key).city}${GREAT.includes(key) ? ', grande cité' : ''}. ${owner}, ${yields(key)}${GOLD} par semaine.</p>
+    ${act ? `<div class="acts">${act}</div>` : ''}
+    ${info}
+    ${heroHere && isMine ? heroCard(heroHere) : ''}
+    ${loot}
+    <h4>${isMine ? 'Garnison' : 'Défenseurs'}</h4>
+    ${heroHere && !isMine ? `<p>${heroHere.name}, niveau ${heroHere.lvl}, commande sur place.</p>` : ''}
+    ${armyIcons(isMine ? defendersOnly(key) : defenders(campaign, key))}
+    <p class="sub">${groupName} : ${held} sur ${all.length} à vous. Les tenir toutes rapporte ${groupGold}${GOLD} de plus.</p>`;
 }
+// The garrison without the hero's own army, which heroCard already shows.
 const defendersOnly = k => {
   const hero = lordAt(campaign, k);
   if (!hero) return defenders(campaign, k);
@@ -66,6 +78,7 @@ const defendersOnly = k => {
     .map(([u, n]) => [u, n - (own[u] || 0)])
     .filter(x => x[1] > 0);
 };
+// A tap on a land selects it, and selects your hero standing there unless the chosen hero could go to that land.
 function pickLand(k) {
   if (locked || !k) return;
   panelNote = '';

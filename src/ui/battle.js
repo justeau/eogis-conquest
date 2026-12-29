@@ -61,6 +61,7 @@ function celebrate() {
   $('field').parentElement.append(d);
   setTimeout(() => d.remove(), 2700);
 }
+// The result window. In a campaign, it leads back to the map through campaignBattle.done().
 async function finishBattle() {
   const finishedIn = battleId,
     victory = battle.over.win === mySide;
@@ -99,19 +100,30 @@ async function finishBattle() {
           .join(''),
     )
     .join('');
+  const late = `Après ${LAST_ROUND} tours, l’armée la mieux conservée l’emporte.`;
+  let story = 'Votre armée est balayée. Le bouton Conseil peut vous proposer une action et l’expliquer.';
+  if (battle.over.time) story = late;
+  else if (won) story = 'Le champ de bataille est à vous.';
+  const learnt = playedLesson
+    ? `<h3>À retenir</h3><ul>${playedLesson.learnt.map(t => `<li>${t}</li>`).join('')}</ul>`
+    : '';
+  let buttons = `<button class="main" id="e-again">${playedLesson ? 'Réessayer' : 'Revanche'}</button>`;
+  if (playedLesson && won) {
+    const label = isLastLesson
+      ? 'Vers la vraie bataille'
+      : `Combat suivant : ${LESSONS[lessonIndex + 1].name}`;
+    buttons = `<button class="main" id="e-next">${label}</button><button id="e-again">Rejouer</button>`;
+  }
   $('end').innerHTML =
     `${poster(won ? 'victoire' : 'defaite')}<h2>${won ? 'Victoire' : winner < 0 ? 'Match nul' : 'Défaite'}</h2>
-      <p>${battle.over.time ? `Après ${LAST_ROUND} tours, l’armée la mieux conservée l’emporte.` : won ? 'Le champ de bataille est à vous.' : 'Votre armée est balayée. Le bouton Conseil peut vous proposer une action et l’expliquer.'}</p>${
-        playedLesson
-          ? `<h3>À retenir</h3>
-      <ul>${playedLesson.learnt.map(t => `<li>${t}</li>`).join('')}</ul>`
-          : ''
-      }<table>${rows}</table>
-      <div class="foot">${playedLesson && won ? `<button class="main" id="e-next">${isLastLesson ? 'Vers la vraie bataille' : `Combat suivant : ${LESSONS[lessonIndex + 1].name}`}</button><button id="e-again">Rejouer</button>` : `<button class="main" id="e-again">${playedLesson ? 'Réessayer' : 'Revanche'}</button>`}<button id="e-menu">Menu</button></div>`;
+      <p>${story}</p>
+      ${learnt}
+      <table>${rows}</table>
+      <div class="foot">${buttons}<button id="e-menu">Menu</button></div>`;
   if (campaignBattle) {
     const playedCampaignBattle = campaignBattle;
     $('end').innerHTML = `${poster(won ? 'victoire' : 'defaite')}<h2>${won ? 'Victoire' : 'Défaite'}</h2>
-        <p>${battle.over.time ? `Après ${LAST_ROUND} tours, l’armée la mieux conservée l’emporte.` : ''} Un cinquième des combattants tombés rejoint l’armée victorieuse.</p>
+        <p>${battle.over.time ? late : ''} Un cinquième des combattants tombés rejoint l’armée victorieuse.</p>
         <table>${rows}</table>
         <div class="foot"><button class="main" id="e-map">Retour à la carte</button></div>`;
     $('e-map').onclick = () => {

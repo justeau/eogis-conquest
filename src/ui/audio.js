@@ -487,6 +487,7 @@ const NEAR = {
   screech: null,
 };
 // n takes one after the other make a whole troop striking, and not a single soldier.
+// Plays a sound after `wait` seconds.
 const sfx = (k, wait = 0, n = 1) => {
   if (!engine || !vol[1] || document.hidden) return;
   if (!takes[k]?.length) {
@@ -515,6 +516,7 @@ const sfx = (k, wait = 0, n = 1) => {
     t += 0.08 + Math.random() * 0.1;
   }
 };
+// Chooses the music: 'battle', 'map' or null for silence.
 function mood(m, f) {
   wish = [m, f];
   if (!engine) return;
@@ -533,6 +535,7 @@ function mood(m, f) {
   track.volume = vol[0] * 0.8;
   track.play().catch(() => {});
 }
+// Sets the two levels, music and effects, from 0 to 1. Without argument, only gives them.
 const volumes = (m, f) => {
   if (m != null) {
     vol = [m, f];

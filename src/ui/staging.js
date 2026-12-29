@@ -1,4 +1,5 @@
 // ---- Staging
+// The sound of the weapon of each unit.
 const WEAPON = {
   miliciens: 'spear',
   chasseurs: 'dagger',
@@ -24,6 +25,7 @@ const WEAPON = {
   cerfs: 'spear',
   ancien: 'branches',
 };
+// The cry of each creature. The other units have the voice of their army.
 const VOICE = {
     cavaliers: 'horse',
     ours: 'bear',
@@ -67,8 +69,8 @@ const dust = (x, y, n = 5) =>
     alpha: 0.55,
     w: 26,
   });
+// One blow, from the swing or the shot to the impact. The tables above choose the sounds.
 async function animateStrike(event, attacker, target) {
-  // one attack, from the swing to the impact
   const [x, y] = pointOf(attacker),
     [x2, y2] = pointOf(target),
     token = tokenOf(attacker),
@@ -128,31 +130,20 @@ async function animateStrike(event, attacker, target) {
   if (heavy && event.lost) shake(giant || event.killed >= 10);
   setTimeout(() => token.classList.remove('lunge', 'swing'), 260 / speed());
 }
-async function animateSpell(spellKey, unit, side) {
-  const [x, y] = pointOf(unit),
-    up = o =>
-      boardFx.burst(x, y + 6, {
-        n: 26,
-        up: 1,
-        cone: 0.7,
-        v: 95,
-        life: 1.1,
-        size: 3,
-        w: 44,
-        spread: 0.5,
-        ...o,
-      });
-  if (spellKey === 'benediction') {
+// The picture and the sound of each spell, at the place x, y of its target.
+// sparkle() throws light upwards from the target; `side` is the side of the caster.
+const SHOW_SPELL = {
+  benediction(x, y, sparkle) {
     sfx('bless');
     boardFx.add({ kind: 'beam', x, y: y + 16, color: '#ffd76a', size: 34, life: 0.9 });
-    up({ kind: 'star', color: ['#fff3b8', '#ffd24a'], size: 5 });
-  }
-  if (spellKey === 'soin') {
+    sparkle({ kind: 'star', color: ['#fff3b8', '#ffd24a'], size: 5 });
+  },
+  soin(x, y, sparkle) {
     sfx('heal');
     boardFx.add({ kind: 'ring', x, y: y + 12, r: 46, color: '#8dffb0', size: 6, life: 0.8 });
-    up({ color: ['#aaffc4', '#e8ffe9', '#5fdc8c'] });
-  }
-  if (spellKey === 'lumiere') {
+    sparkle({ color: ['#aaffc4', '#e8ffe9', '#5fdc8c'] });
+  },
+  async lumiere(x, y) {
     sfx('light');
     boardFx.add({ kind: 'beam', x, y: y + 16, color: '#bfe6ff', size: 24, life: 0.55 });
     await sleep(260);
@@ -167,14 +158,14 @@ async function animateSpell(spellKey, unit, side) {
       size: 2.6,
       drag: 3,
     });
-  }
-  if (spellKey === 'rage') {
+  },
+  rage(x, y, sparkle) {
     sfx('rage');
     boardFx.add({ kind: 'ring', x, y: y + 12, r: 50, color: '#ff4a2e', size: 8, life: 0.7 });
-    up({ color: ['#ff4a2e', '#ff9a4a', '#a3140f'], v: 130 });
+    sparkle({ color: ['#ff4a2e', '#ff9a4a', '#a3140f'], v: 130 });
     shake();
-  }
-  if (spellKey === 'malediction') {
+  },
+  malediction(x, y) {
     sfx('curse');
     boardFx.burst(x, y - 6, {
       n: 26,
@@ -187,8 +178,8 @@ async function animateSpell(spellKey, unit, side) {
       w: 50,
       spread: 0.4,
     });
-  }
-  if (spellKey === 'brasier') {
+  },
+  async brasier(x, y, sparkle, side) {
     sfx('fire');
     const w = +$('field').viewBox.baseVal.width;
     await sleep(boardFx.volley(side ? w : 0, -20, x, y, 5, { fire: true }) * 0.9);
@@ -204,14 +195,14 @@ async function animateSpell(spellKey, unit, side) {
       drag: 2,
       grav: -60,
     });
-  }
-  if (spellKey === 'ecorce') {
+  },
+  ecorce(x, y, sparkle) {
     sfx('thorns');
     sfx('bless', 0.15);
     boardFx.add({ kind: 'ring', x, y: y + 12, r: 44, color: '#8fc46a', size: 7, life: 0.8 });
-    up({ kind: 'chip', color: ['#6b4729', '#7cc06a', '#4f9a4a'], size: 4 });
-  }
-  if (spellKey === 'ronces') {
+    sparkle({ kind: 'chip', color: ['#6b4729', '#7cc06a', '#4f9a4a'], size: 4 });
+  },
+  ronces(x, y) {
     sfx('thorns');
     for (let i = 0; i < 9; i++)
       boardFx.add({
@@ -223,8 +214,8 @@ async function animateSpell(spellKey, unit, side) {
         life: 1.3,
         wait: i * 0.05,
       });
-  }
-  if (spellKey === 'fleches') {
+  },
+  async fleches(x, y) {
     sfx('stars');
     for (let i = 0; i < 22; i++)
       boardFx.add({
@@ -241,7 +232,23 @@ async function animateSpell(spellKey, unit, side) {
     await sleep(620);
     sfx('thud');
     boardFx.burst(x, y, { n: 26, kind: 'star', color: ['#e9fff2', '#ffe9a0'], v: 130, life: 0.7, size: 6 });
-  }
+  },
+};
+async function animateSpell(spellKey, unit, side) {
+  const [x, y] = pointOf(unit),
+    sparkle = options =>
+      boardFx.burst(x, y + 6, {
+        n: 26,
+        up: 1,
+        cone: 0.7,
+        v: 95,
+        life: 1.1,
+        size: 3,
+        w: 44,
+        spread: 0.5,
+        ...options,
+      });
+  await SHOW_SPELL[spellKey]?.(x, y, sparkle, side);
 }
 // The two heroes face each other before the first blow.
 function versus() {
@@ -254,7 +261,10 @@ function versus() {
   el.innerHTML = [0, 1]
     .map(s => {
       const f = battle.heroes[s].f;
-      return `<div style="${colors(f)}"><svg viewBox="-34 -66 72 70" aria-hidden="true">${lordFigure(f)}</svg><strong>${heroName(s)}</strong><q>${say(f)}</q></div>`;
+      return `<div style="${colors(f)}">
+        <svg viewBox="-34 -66 72 70" aria-hidden="true">${lordFigure(f)}</svg>
+        <strong>${heroName(s)}</strong><q>${say(f)}</q>
+      </div>`;
     })
     .join('<b>contre</b>');
   $('stage').append(el);
@@ -271,6 +281,7 @@ function versus() {
     setTimeout(end, 2600 / Math.min(2, speed()));
   });
 }
+// Every order of the player goes through here: the rules decide, then the events are played back.
 function giveOrder(order) {
   pendingOrder = null;
   mustConfirm = magicOpen = false;

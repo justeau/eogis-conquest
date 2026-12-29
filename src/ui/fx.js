@@ -4,6 +4,8 @@ const setCalm = v => {
   calm = v;
   document.body.classList.toggle('calm', v);
 };
+// Returns the tools to draw on this canvas: add, burst, volley, sky, scenery, wake, clear.
+// It only redraws while something moves, to spare the battery.
 function makeFx(box, frame) {
   // frame() gives { s, x, y }: scale and origin of the drawing in the box
   const cv = document.createElement('canvas'),

@@ -1,5 +1,32 @@
 import { FACTIONS, SPELLS } from './armies.js';
-// Rules only: no display here. Every action returns a list of events that the page plays back.
+// The rules of a battle. No display here: every action changes the battle at once and returns a list of events,
+// which the page then plays back (ui/playback.js). The same seed and the same orders always give the same battle.
+//
+// A battle, made by newBattle():
+//   units    all units, the dead ones included
+//   terr     ground of each hex: '' (plain), 'wood', 'hill', 'rock', or 'void' outside a small board
+//   w, h     size of the board in hexes
+//   round    current round, from 1 once the battle has started
+//   cur      the unit whose turn it is
+//   heroes   one per side: f faction, mana, max, cast (1 once a spell was cast this round), bonus
+//   over     null, then { win: 0, 1 or -1 for a draw, time: true when the rounds ran out }
+//   rand     the random generator, shared by everything that rolls dice
+//
+// A unit:
+//   side     0 on the left (the player), 1 on the right
+//   T        its type, from armies.js; T.k is its key, T.n its number of fighters at the start
+//   w        hit points left for the whole unit, so w / T.hp fighters are standing
+//   pos      hex number: row * COLS + column
+//   done     has played this round; wait: chose to play later in the round
+//   retal    strikes back left this round; def: defending; flee: running away; fails: failed rallies in a row
+//   fx       spells in effect: { k: spell key, v: its effects, until: last round }
+//   tie      random number that settles equal initiatives
+//
+// An order, given to act():
+//   { t: 'move', to }   { t: 'attack', from, target }   { t: 'shoot', target }   { t: 'wait' }   { t: 'defend' }
+//
+// Events, in `e`: round, turn, move, strike, die, morale, flee, gone, heal, cast, wait, defend, over.
+// `u`, `a` and `d` are unit ids: the unit concerned, the attacker and the defender.
 export const COLS = 13,
   ROWS = 9,
   MANA = 12,
@@ -7,6 +34,7 @@ export const COLS = 13,
 export const hexAt = (c, r) => r * COLS + c,
   col = i => i % COLS,
   row = i => (i / COLS) | 0;
+// Odd rows are shifted half a hex to the right. Slanted coordinates make distances simple.
 const cube = i => {
   const r = row(i),
     q = col(i) - ((r - (r & 1)) >> 1);
@@ -34,6 +62,7 @@ export const NEIGHBOURS = Array.from({ length: COLS * ROWS }, (_, i) => {
     .filter(([x, y]) => x >= 0 && x < COLS && y >= 0 && y < ROWS)
     .map(([x, y]) => hexAt(x, y));
 });
+// A small random generator (mulberry32) that can be restarted from the same seed.
 export function rng(seed) {
   let s = seed >>> 0;
   return () => {
@@ -46,12 +75,15 @@ export function rng(seed) {
 }
 const d6 = battle => 1 + ((battle.rand() * 6) | 0);
 export const hasTrait = (unit, t) => unit.T.tr.includes(t);
+// Fighters still standing. One with a single hit point left still counts, and still strikes.
 export const count = unit => Math.ceil(unit.w / unit.T.hp);
 export const maxHp = unit => unit.T.n * unit.T.hp;
 export const alive = (battle, side) =>
   battle.units.filter(unit => unit.w > 0 && (side == null || unit.side === side));
 export const unitAt = (battle, i) => battle.units.find(unit => unit.w > 0 && unit.pos === i);
+// What a unit is still worth, in points: it decides who wins when the rounds run out.
 export const value = unit => (unit.w * unit.T.cost) / unit.T.hp;
+// Total of one effect over all the spells on a unit: 'a' dice, 'hit', 'save', or 'root'.
 export const effect = (unit, k) => unit.fx.reduce((s, f) => s + (f.v[k] || 0), 0);
 export const blocked = (battle, i) => battle.terr[i] === 'rock' || battle.terr[i] === 'void';
 const touchesEnemy = (battle, unit, i = unit.pos) =>
@@ -207,6 +239,7 @@ export function profile(battle, attacker, target, opts = {}) {
     diceCount = Math.ceil(diceCount / 2);
     why.push('blessé');
   }
+  // Skills and artefacts of the hero, in a campaign.
   const extra = battle.heroes[attacker.side].bonus?.[opts.ranged ? 'shot' : 'melee'];
   if (extra) diceCount = Math.round(diceCount * (1 + extra));
   hit -= effect(attacker, 'hit');
@@ -227,7 +260,9 @@ export function profile(battle, attacker, target, opts = {}) {
     hit--;
     why.push('hauteur');
   }
+  // A 1 always misses and a 6 always hits.
   hit = Math.max(2, Math.min(6, hit));
+  // A save of 7 or more cannot be rolled. Units that dodge do not care about piercing.
   let save =
     target.T.save +
     (hasTrait(target, 'dodge') ? 0 : pierce) -
@@ -245,6 +280,7 @@ export function profile(battle, attacker, target, opts = {}) {
     exp: ((diceCount * (7 - hit)) / 6) * (save > 6 ? 1 : (save - 1) / 6) * weapon.dmg,
   };
 }
+// The attacker rolls to hit, then the target rolls one save per hit.
 const roll = (battle, n, hit, save) => {
   const dice = Array.from({ length: n }, () => d6(battle)),
     hits = dice.filter(x => x >= hit).length,
@@ -252,6 +288,7 @@ const roll = (battle, n, hit, save) => {
   return { dice, saves, hits, fails: saves.filter(x => x < save).length };
 };
 
+// Takes the damage, writes the losses into the event and returns the share of strength lost.
 function wound(battle, target, dmg, event) {
   const before = target.w,
     n = count(target);
@@ -264,6 +301,7 @@ function wound(battle, target, dmg, event) {
   });
   return (before - target.w) / before;
 }
+// One side strikes the other. Losing a quarter of its present strength tests a unit's morale.
 function strike(battle, events, attacker, target, opts) {
   const p = profile(battle, attacker, target, opts),
     event = {
@@ -287,6 +325,7 @@ function strike(battle, events, attacker, target, opts) {
   if (share >= 0.25) morale(battle, events, target, hasTrait(attacker, 'fear') ? 1 : 0);
 }
 const courage = (battle, unit) => Math.min(11, unit.T.ld + (battle.heroes[unit.side].bonus?.ld || 0));
+// Two dice must not exceed the morale of the unit, else it runs away.
 function morale(battle, events, unit, malus) {
   if (hasTrait(unit, 'brave') || unit.flee) return;
   const roll2d6 = [d6(battle), d6(battle)],
@@ -298,6 +337,7 @@ function morale(battle, events, unit, malus) {
     runAway(battle, events, unit);
   }
 }
+// Up to four hexes towards its own edge, away from enemies if possible.
 function runAway(battle, events, unit) {
   const edge = unit.side ? battle.w - 1 : 0,
     paths = reachableHexes(battle, { ...unit, fx: [], T: { ...unit.T, tr: [...unit.T.tr, 'woods'] } }, 4);
@@ -315,6 +355,7 @@ function runAway(battle, events, unit) {
   unit.pos = best;
   events.push({ e: 'flee', u: unit.id, path });
 }
+// The battle ends when one side is gone or when the rounds run out.
 function checkOver(battle, events) {
   if (battle.over) return true;
   const a = alive(battle, 0).length,
@@ -326,6 +367,7 @@ function checkOver(battle, events) {
   events.push({ e: 'over', ...battle.over });
   return true;
 }
+// Order of play: best initiative first; those who waited come last, the slowest of them first.
 export function queue(battle) {
   const unit = alive(battle).filter(x => !x.done);
   return [
@@ -385,6 +427,7 @@ export function advance(battle, events = []) {
   }
 }
 export const canShoot = (battle, unit) => !!unit.T.r && !touchesEnemy(battle, unit);
+// Carries out the order of the current unit, then moves on to the next one.
 export function act(battle, order) {
   const events = [],
     unit = battle.cur;
@@ -417,6 +460,7 @@ export function act(battle, order) {
   if (order.t === 'attack') {
     const target = battle.units.find(x => x.id === order.target);
     if (dist(order.from, target.pos) !== 1) throw new Error('too far');
+    // back() tells whether the target can strike back, and uses up its strike.
     const steps = go(order.from),
       back = () => {
         if (
@@ -430,6 +474,7 @@ export function act(battle, order) {
           return true;
         }
       };
+    // Pikes strike a charging enemy before it reaches them.
     if (hasTrait(target, 'pikes') && hasTrait(unit, 'charge') && steps >= 3 && back())
       strike(battle, events, target, unit, { retal: true, first: true });
     if (unit.w > 0 && !unit.flee) {
@@ -439,6 +484,7 @@ export function act(battle, order) {
   }
   return advance(battle, events);
 }
+// One spell per round and per hero, during the turn of one of its units.
 export function castable(battle, side, key) {
   const hero = battle.heroes[side],
     spell = SPELLS[key];
@@ -502,5 +548,6 @@ export const spellSave = (unit, spell) =>
     2,
     unit.T.save + (hasTrait(unit, 'dodge') ? 0 : spell.ap) - effect(unit, 'save') - (unit.def ? 1 : 0),
   );
+// Expected damage of a spell, used by the forecast and by the computer player.
 export const spellExp = (unit, spell) =>
   ((spell.dice * (7 - spell.hit)) / 6) * (q => (q > 6 ? 1 : (q - 1) / 6))(spellSave(unit, spell));

@@ -63,6 +63,7 @@ const THEMES = {
     sky: 'dust',
   },
 };
+// The country of each group of territories.
 const THEME_OF = {
   nord: 'snow',
   iles: 'rain',
@@ -75,6 +76,7 @@ const THEME_OF = {
   balkans: 'ash',
   levant: 'snow',
 };
+// Painted backgrounds and scenery, by the name of their file in art/.
 const FOND = {
     meadow: 'prairie',
     rain: 'pluie',
@@ -84,6 +86,7 @@ const FOND = {
     desert: 'desert',
   },
   DECOR = { wood: 'decor-bois', rock: 'decor-rocher', hill: 'decor-colline' };
+// Draws the ground as one SVG picture. The same battle always gets the same ground, hence the small random generator.
 function ground(S, name, X, Y, hexPath, VW, VH) {
   const T = THEMES[name],
     n = S.terr.length;
@@ -93,10 +96,28 @@ function ground(S, name, X, Y, hexPath, VW, VH) {
     f = v => v.toFixed(1);
   const blob = (x, y, w, h, c, o) =>
     `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(w)}" ry="${f(h)}" fill="${c}" fill-opacity="${o}"/>`;
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${VW.toFixed(0)}" height="${VH.toFixed(0)}" viewBox="0 0 ${VW.toFixed(0)} ${VH.toFixed(0)}"><style>.ink{stroke:#241a14;stroke-width:1.2;stroke-linejoin:round}.hex{fill:#fff;fill-opacity:.05;stroke:#1d1a10;stroke-opacity:.24;stroke-width:1}</style><defs>
-    <radialGradient id="gr" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="${T.a}"/><stop offset="1" stop-color="${T.b}"/></radialGradient><filter id="grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".035 .05" numOctaves="4" seed="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 -.62"/></filter><radialGradient id="vig" cx=".5" cy=".5" r=".72"><stop offset=".62" stop-opacity="0"/>
-    <stop offset="1" stop-opacity=".42"/>
-    </radialGradient><clipPath id="edge"><rect width="${VW}" height="${VH}" rx="12"/></clipPath></defs>
+  const w = VW.toFixed(0),
+    h = VH.toFixed(0);
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+    <style>
+      .ink{stroke:#241a14;stroke-width:1.2;stroke-linejoin:round}
+      .hex{fill:#fff;fill-opacity:.05;stroke:#1d1a10;stroke-opacity:.24;stroke-width:1}
+    </style>
+    <defs>
+      <radialGradient id="gr" cx=".5" cy=".45" r=".75">
+        <stop offset="0" stop-color="${T.a}"/>
+        <stop offset="1" stop-color="${T.b}"/>
+      </radialGradient>
+      <filter id="grain" x="0" y="0" width="1" height="1">
+        <feTurbulence type="fractalNoise" baseFrequency=".035 .05" numOctaves="4" seed="3"/>
+        <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 -.62"/>
+      </filter>
+      <radialGradient id="vig" cx=".5" cy=".5" r=".72">
+        <stop offset=".62" stop-opacity="0"/>
+        <stop offset="1" stop-opacity=".42"/>
+      </radialGradient>
+      <clipPath id="edge"><rect width="${VW}" height="${VH}" rx="12"/></clipPath>
+    </defs>
     <g clip-path="url(#edge)">`;
   const painted = ART['fond-' + FOND[name]];
   if (!painted) {
@@ -113,17 +134,51 @@ function ground(S, name, X, Y, hexPath, VW, VH) {
     s += `<rect width="${VW}" height="${VH}" filter="url(#grain)" opacity=".34"/>`;
   }
   for (let i = 0; i < n; i++) if (S.terr[i] !== 'void') s += `<path class="hex" d="${hexPath(i, 39)}"/>`;
+  // The drawings below stand in for the painted pictures of art/ when these are missing.
   const conifer = (x, y, k) => {
-    const c = pick(T.leaf);
-    return `<g transform="translate(${f(x)} ${f(y)}) scale(${f(k * 1.25)})"><ellipse cx="3" cy="1" rx="9" ry="3.500" fill="#000" fill-opacity=".22"/>
+    const c = pick(T.leaf),
+      snow = '<path d="M0-36L5-26L1-28L-4-26zM-7-14L-3-19L2-16L7-19L9-12L3-14z" fill="#fff"/>';
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${f(k * 1.25)})">
+      <ellipse cx="3" cy="1" rx="9" ry="3.500" fill="#000" fill-opacity=".22"/>
       <path d="M-1.500 0V-7H1.500V0z" fill="#5b3f26"/>
-      <path d="M0-36L9-19H5L11-6H-11L-5-19H-9z" fill="${c}" class="ink"/><path d="M0-36L9-19H5L11-6H3L1-19z" fill="#000" fill-opacity=".16"/>${T.cap ? '<path d="M0-36L5-26L1-28L-4-26zM-7-14L-3-19L2-16L7-19L9-12L3-14z" fill="#fff"/>' : ''}</g>`;
+      <path d="M0-36L9-19H5L11-6H-11L-5-19H-9z" fill="${c}" class="ink"/>
+      <path d="M0-36L9-19H5L11-6H3L1-19z" fill="#000" fill-opacity=".16"/>
+      ${T.cap ? snow : ''}
+    </g>`;
   };
   const oak = (x, y, k) => {
-    const c = pick(T.leaf);
-    return `<g transform="translate(${f(x)} ${f(y)}) scale(${f(k * 1.2)})"><ellipse cx="4" cy="1" rx="12" ry="4" fill="#000" fill-opacity=".22"/>
-      <path d="M-2.500 1L-1-12H2L3 1z" fill="#6a4a2b" class="ink"/>${T.dead ? '<path d="M0-10L-8-22M0-13L8-25M1-16L0-30M-5-18L-12-19M6-22L12-21" fill="none" stroke="#4a342c" stroke-width="2.400" stroke-linecap="round"/>' : `<path d="M-12-12C-18-20-11-29-5-28C-2-36 9-34 10-27C18-25 17-13 10-11C4-8-6-8-12-12z" fill="${c}" class="ink"/><path d="M-8-18C-9-24-3-27 1-25C3-28 8-26 8-22C3-23-4-22-8-18z" fill="#fff" fill-opacity=".22"/>`}</g>`;
+    const c = pick(T.leaf),
+      branches = `
+        <path d="M0-10L-8-22M0-13L8-25M1-16L0-30M-5-18L-12-19M6-22L12-21"
+          fill="none" stroke="#4a342c" stroke-width="2.400" stroke-linecap="round"/>`,
+      leaves = `
+        <path d="M-12-12C-18-20-11-29-5-28C-2-36 9-34 10-27C18-25 17-13 10-11C4-8-6-8-12-12z" fill="${c}" class="ink"/>
+        <path d="M-8-18C-9-24-3-27 1-25C3-28 8-26 8-22C3-23-4-22-8-18z" fill="#fff" fill-opacity=".22"/>`;
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${f(k * 1.2)})">
+      <ellipse cx="4" cy="1" rx="12" ry="4" fill="#000" fill-opacity=".22"/>
+      <path d="M-2.500 1L-1-12H2L3 1z" fill="#6a4a2b" class="ink"/>
+      ${T.dead ? branches : leaves}
+    </g>`;
   };
+  const hill = (x, y) => `<g transform="translate(${f(x)} ${f(y)})">
+      <ellipse cx="4" cy="16" rx="35" ry="12" fill="#000" fill-opacity=".16"/>
+      <path d="M-34 15C-26-16-8-22 4-19C20-16 29-2 34 15Q0 27-34 15z" fill="${T.a}" class="ink"/>
+      <path d="M4-19C20-16 29-2 34 15Q18 21 6 21Q16-2 4-19z" fill="${T.b}" fill-opacity=".75"/>
+    </g>`;
+  const rock = (x, y) => `<g transform="translate(${f(x)} ${f(y)})">
+      <ellipse cx="5" cy="19" rx="35" ry="11" fill="#000" fill-opacity=".25"/>
+      <path d="M-32 19L-22-8L-9-32L2-12L12-24L26-1L33 19z" fill="${T.rock[0]}" class="ink"/>
+      <path d="M-9-32L2-12L12-24L26-1L33 19H8L13 1L2 19H-6L-1-5z" fill="${T.rock[1]}"/>
+      ${T.cap ? '<path d="M-9-32L-1-17L-8-20L-15-19z" fill="#fff"/>' : ''}
+    </g>`;
+  const grass = (x, y) =>
+    `<path d="M${f(x - 4)} ${f(y)}l-2-6M${f(x)} ${f(y)}v-8M${f(x + 4)} ${f(y)}l2-6"
+      fill="none" stroke="${T.tuft}" stroke-width="1.600" stroke-linecap="round"/>`;
+  const flowers = (x, y) =>
+    `<circle cx="${f(x)}" cy="${f(y)}" r="2" fill="${pick(T.flower)}"/>
+    <circle cx="${f(x + 5)}" cy="${f(y + 3)}" r="1.600" fill="${pick(T.flower)}"/>`;
+  const pebble = (x, y) =>
+    `<ellipse cx="${f(x)}" cy="${f(y)}" rx="4.500" ry="3" fill="${T.rock[0]}" class="ink"/>`;
   const tree = (x, y, k) => ((T.cap || r() < 0.3) && !T.dead ? conifer(x, y, k) : oak(x, y, k));
   const cells = [...S.terr.keys()].filter(i => S.terr[i] !== 'void').sort((a, b) => Y(a) - Y(b));
   for (const i of cells) {
@@ -131,10 +186,8 @@ function ground(S, name, X, Y, hexPath, VW, VH) {
       y = Y(i),
       k = S.terr[i];
     if (ART[DECOR[k]]) continue;
-    if (k === 'hill')
-      s += `<ellipse cx="${f(x + 4)}" cy="${f(y + 16)}" rx="35" ry="12" fill="#000" fill-opacity=".16"/><path d="M${f(x - 34)} ${f(y + 15)}C${f(x - 26)} ${f(y - 16)} ${f(x - 8)} ${f(y - 22)} ${f(x + 4)} ${f(y - 19)}C${f(x + 20)} ${f(y - 16)} ${f(x + 29)} ${f(y - 2)} ${f(x + 34)} ${f(y + 15)}Q${f(x)} ${f(y + 27)} ${f(x - 34)} ${f(y + 15)}z" fill="${T.a}" class="ink"/><path d="M${f(x + 4)} ${f(y - 19)}C${f(x + 20)} ${f(y - 16)} ${f(x + 29)} ${f(y - 2)} ${f(x + 34)} ${f(y + 15)}Q${f(x + 18)} ${f(y + 21)} ${f(x + 6)} ${f(y + 21)}Q${f(x + 16)} ${f(y - 2)} ${f(x + 4)} ${f(y - 19)}z" fill="${T.b}" fill-opacity=".75"/>`;
-    else if (k === 'rock')
-      s += `<ellipse cx="${f(x + 5)}" cy="${f(y + 19)}" rx="35" ry="11" fill="#000" fill-opacity=".25"/><path d="M${f(x - 32)} ${f(y + 19)}L${f(x - 22)} ${f(y - 8)}L${f(x - 9)} ${f(y - 32)}L${f(x + 2)} ${f(y - 12)}L${f(x + 12)} ${f(y - 24)}L${f(x + 26)} ${f(y - 1)}L${f(x + 33)} ${f(y + 19)}z" fill="${T.rock[0]}" class="ink"/><path d="M${f(x - 9)} ${f(y - 32)}L${f(x + 2)} ${f(y - 12)}L${f(x + 12)} ${f(y - 24)}L${f(x + 26)} ${f(y - 1)}L${f(x + 33)} ${f(y + 19)}H${f(x + 8)}L${f(x + 13)} ${f(y + 1)}L${f(x + 2)} ${f(y + 19)}H${f(x - 6)}L${f(x - 1)} ${f(y - 5)}z" fill="${T.rock[1]}"/>${T.cap ? `<path d="M${f(x - 9)} ${f(y - 32)}L${f(x - 1)} ${f(y - 17)}L${f(x - 8)} ${f(y - 20)}L${f(x - 15)} ${f(y - 19)}z" fill="#fff"/>` : ''}`;
+    if (k === 'hill') s += hill(x, y);
+    else if (k === 'rock') s += rock(x, y);
     else if (k === 'wood')
       s +=
         `<ellipse cx="${f(x)}" cy="${f(y + 6)}" rx="35" ry="26" fill="${T.leaf[2]}" fill-opacity=".34"/>` +
@@ -147,14 +200,9 @@ function ground(S, name, X, Y, hexPath, VW, VH) {
         const a = x + (r() - 0.5) * 52,
           b = y + (r() - 0.5) * 44,
           q = r();
-        s +=
-          q < 0.5
-            ? `<path d="M${f(a - 4)} ${f(b)}l-2-6M${f(a)} ${f(b)}v-8M${f(a + 4)} ${f(b)}l2-6" fill="none" stroke="${T.tuft}" stroke-width="1.600" stroke-linecap="round"/>`
-            : q < 0.68
-              ? `<circle cx="${f(a)}" cy="${f(b)}" r="2" fill="${pick(T.flower)}"/><circle cx="${f(a + 5)}" cy="${f(b + 3)}" r="1.600" fill="${pick(T.flower)}"/>`
-              : q < 0.78
-                ? `<ellipse cx="${f(a)}" cy="${f(b)}" rx="4.500" ry="3" fill="${T.rock[0]}" class="ink"/>`
-                : '';
+        if (q < 0.5) s += grass(a, b);
+        else if (q < 0.68) s += flowers(a, b);
+        else if (q < 0.78) s += pebble(a, b);
       }
   }
   return s + `<rect width="${VW}" height="${VH}" fill="url(#vig)"/></g></svg>`;

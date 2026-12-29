@@ -1,3 +1,5 @@
+// Small tools and the state of the battle screen, used by all the files below.
+// store keeps settings and saved games in the browser; it stays silent when the browser forbids it.
 const $ = id => document.getElementById(id),
   store = {
     get(k) {
@@ -18,6 +20,7 @@ const $ = id => document.getElementById(id),
 // On an upright phone the board is turned a quarter, your side at the bottom, so that the hexes are larger.
 const smallScreen = matchMedia('(max-width:900px)'),
   uprightPhone = matchMedia('(max-width:900px) and (orientation:portrait)');
+// Geometry of the board, in the units of the drawing. Hexes are numbered row by row, see rules/engine.js.
 const HEX = 40,
   HEX_WIDTH = HEX * Math.sqrt(3),
   PAD = 24,
@@ -57,26 +60,27 @@ const PLURALS = {
 };
 const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`,
   roughly = x => (x < 0.95 ? 'moins d’1' : 'environ ' + Math.round(x));
-let battle,
-  mySide = 0,
-  phase = 'idle',
-  busy = false,
-  auto = false,
+// State of the battle screen. The rules only know `battle`; everything else is about what is shown.
+let battle, // the battle being played, see rules/engine.js
+  mySide = 0, // the player always has side 0, on the left
+  phase = 'idle', // idle, deploy, play or end
+  busy = false, // events are being played back
+  auto = false, // the computer plays for the player
   pace = store.get('pace') || 'step',
-  currentLesson = null,
-  campaignBattle = null,
+  currentLesson = null, // set during a training lesson
+  campaignBattle = null, // set when the battle belongs to a campaign
   hintsShown = null,
   coachText = '',
-  waiting = null,
+  waiting = null, // in step mode, what the next tap must resume
   magicOpen = false,
-  mustConfirm = false,
-  battleId = 0,
-  spell = null,
+  mustConfirm = false, // an order is shown and waits for a second tap
+  battleId = 0, // grows with each battle: old playbacks notice it and stop
+  spell = null, // the spell being aimed
   hover = null,
   pickedUnit = null,
   pendingOrder = null,
-  reachable = null,
-  dice = '';
+  reachable = null, // where the current unit can go, see reachableHexes()
+  dice = ''; // the last roll, as HTML
 const speed = () => +pace || 1;
 const colors = f => `--c:${FACTIONS[f].color};--k:${FACTIONS[f].dark}`,
   factionOf = unit => battle.heroes[unit.side].f,
@@ -87,4 +91,5 @@ const diceRow = (a, f) =>
   a.length <= 30
     ? a.map(v => die(v, f(v))).join('')
     : [...new Set(a)].map(v => `${die(v, f(v))}<b class="x">×${a.filter(x => x === v).length}</b>`).join('');
+// Waits, shorter when the player chose a faster pace.
 const sleep = ms => new Promise(r => setTimeout(r, ms / speed()));

@@ -1,5 +1,6 @@
 // ---- Board
 let boardFx = null;
+// The country of the battle in a campaign, else the home of the opponent.
 const battleTheme = () =>
   campaignBattle
     ? THEME_OF[MAP.terr[campaignBattle.battle.k].group]
@@ -60,22 +61,25 @@ function drawBoard() {
   groundImage.src =
     'data:image/svg+xml;charset=utf-8,' +
     encodeURIComponent(ground(battle, themeName, hexX, hexY, hexPath, viewWidth, viewHeight));
-  $('units').innerHTML = battle.units
-    .map(
-      unit =>
-        `<g class="unit${hasTrait(unit, 'fly') ? ' flyer' : ''}" id="u${unit.id}" style="${colors(factionOf(unit))}"><g class="body">
-          <ellipse class="shadow" cx="3" cy="15" rx="31" ry="17"/>
-          <ellipse class="coin" cy="12" rx="29" ry="16"/>
-          <ellipse class="ring" cy="12" rx="26" ry="13.500"/>
-          <g class="troop"${unit.side ? ' transform="scale(-1 1)"' : ''}><g transform="translate(0 15)">${troop(unit.T.k, factionOf(unit), maxHp(unit) / unit.T.hp)}</g>
-          </g>
-          <rect class="tag" x="-15" y="18" width="30" height="16" rx="4"/><text y="31"></text><rect class="bar0" x="-15" y="35" width="30" height="3.500" rx="1.700"/>
-          <rect class="bar" x="-15" y="35" height="3.500" rx="1.700"/>
-          <g class="mk"></g>
-          </g>
-          </g>`,
-    )
-    .join('');
+  // A token: its base, the figures, the number of fighters with a health bar, and the marks of its state.
+  const token = unit => {
+    const figures = troop(unit.T.k, factionOf(unit), maxHp(unit) / unit.T.hp),
+      mirrored = unit.side ? ' transform="scale(-1 1)"' : '';
+    return `<g class="unit${hasTrait(unit, 'fly') ? ' flyer' : ''}" id="u${unit.id}" style="${colors(factionOf(unit))}">
+      <g class="body">
+        <ellipse class="shadow" cx="3" cy="15" rx="31" ry="17"/>
+        <ellipse class="coin" cy="12" rx="29" ry="16"/>
+        <ellipse class="ring" cy="12" rx="26" ry="13.500"/>
+        <g class="troop"${mirrored}><g transform="translate(0 15)">${figures}</g></g>
+        <rect class="tag" x="-15" y="18" width="30" height="16" rx="4"/>
+        <text y="31"></text>
+        <rect class="bar0" x="-15" y="35" width="30" height="3.500" rx="1.700"/>
+        <rect class="bar" x="-15" y="35" height="3.500" rx="1.700"/>
+        <g class="mk"></g>
+      </g>
+    </g>`;
+  };
+  $('units').innerHTML = battle.units.map(token).join('');
   battle.units.forEach(unit => {
     placeToken(unit, unit.pos);
     paintToken(unit);
@@ -104,9 +108,11 @@ function sortUnits() {
   if (want.some((t, i) => g.children[i] !== t)) g.append(...want);
 }
 const tokenOf = unit => $('u' + unit.id);
+// Moves the token on the screen. The movement itself is a CSS transition.
 function placeToken(unit, i) {
   tokenOf(unit).style.transform = `translate(${hexX(i)}px,${hexY(i)}px)`;
 }
+// Shows the strength and the state of a unit; n and w replace its present numbers while events are played.
 function paintToken(unit, n = count(unit), w = unit.w) {
   const token = tokenOf(unit);
   token.querySelector('text').textContent = n;
@@ -123,6 +129,7 @@ function paintToken(unit, n = count(unit), w = unit.w) {
     .join('');
   token.classList.toggle('done', unit.done && phase === 'play');
 }
+// A few words rising from a hex.
 function floatText(i, txt, good) {
   const t = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   t.setAttribute('transform', `translate(${hexX(i)} ${hexY(i) - 18})`);

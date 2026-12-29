@@ -17,10 +17,12 @@ const darkDevice = matchMedia('(prefers-color-scheme:dark)'),
   };
 darkDevice.addEventListener('change', applyTheme);
 applyTheme();
-const choice = (name, title, now, list) =>
-  `<fieldset class="seg"><legend>${title}</legend>
-    <div>${list.map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}" ${v === now ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
-    </fieldset>`;
+// A row of buttons of which one is chosen. `list` holds [value, text] pairs.
+const choice = (name, title, now, list) => {
+  const button = ([value, text]) =>
+    `<label><input type="radio" name="${name}" value="${value}" ${value === now ? 'checked' : ''}><span>${text}</span></label>`;
+  return `<fieldset class="seg"><legend>${title}</legend><div>${list.map(button).join('')}</div></fieldset>`;
+};
 const PACES = {
   step: [
     'Pas à pas',
@@ -48,35 +50,43 @@ const themeText = () => {
 };
 function openSettings() {
   const d = $('prefs'),
-    [m, f] = volumes(),
-    pc = v => (v ? Math.round(v * 100) + ' %' : 'Coupé');
-  d.innerHTML = `<h2>Réglages</h2>
-  ${choice('lang', 'Langue / Language', LANG, [
+    [music, sound] = volumes(),
+    percent = v => (v ? Math.round(v * 100) + ' %' : 'Coupé');
+  const slider = (id, name, value) =>
+    `<label class="slide"><span>${name}</span><input type="range" id="${id}" min="0" max="1" step=".05" value="${value}"><output>${percent(value)}</output></label>`;
+  const languages = [
     ['fr', 'Français'],
     ['en', 'English'],
-  ])}<p class="sub">Changer de langue relance le jeu. Une bataille en cours serait à recommencer.</p>
-  <h3>Son</h3>
-    <label class="slide"><span>Musique</span><input type="range" id="v-m" min="0" max="1" step=".05" value="${m}"><output>${pc(m)}</output></label>
-    <label class="slide"><span>Bruitages</span><input type="range" id="v-f" min="0" max="1" step=".05" value="${f}"><output>${pc(f)}</output></label>
-  <h3>Affichage</h3>${choice('theme', 'Thème', store.get('theme') || 'auto', [
+  ];
+  const themes = [
     ['auto', 'Automatique'],
     ['light', 'Clair'],
     ['dark', 'Sombre'],
-  ])}<p class="sub" id="p-theme">${themeText()}</p>${choice('calm', 'Effets visuels', calm ? '1' : '0', [
+  ];
+  const effects = [
     ['0', 'Complets'],
     ['1', 'Réduits'],
-  ])}<p class="sub" id="p-calm">${CALMS[calm ? 1 : 0]}</p>
-  <h3>Combat</h3>${choice(
-    'pace',
-    'Rythme',
-    pace,
-    ['step', '1', '2', '4'].map(k => [k, PACES[k][0]]),
-  )}<p class="sub" id="p-pace">${PACES[pace][1]}</p>
-  <div class="foot"><button class="main" id="p-ok">Fermer</button></div>`;
+  ];
+  const paces = ['step', '1', '2', '4'].map(k => [k, PACES[k][0]]);
+  d.innerHTML = `<h2>Réglages</h2>
+    ${choice('lang', 'Langue / Language', LANG, languages)}
+    <p class="sub">Changer de langue relance le jeu. Une bataille en cours serait à recommencer.</p>
+    <h3>Son</h3>
+    ${slider('v-m', 'Musique', music)}
+    ${slider('v-f', 'Bruitages', sound)}
+    <h3>Affichage</h3>
+    ${choice('theme', 'Thème', store.get('theme') || 'auto', themes)}
+    <p class="sub" id="p-theme">${themeText()}</p>
+    ${choice('calm', 'Effets visuels', calm ? '1' : '0', effects)}
+    <p class="sub" id="p-calm">${CALMS[calm ? 1 : 0]}</p>
+    <h3>Combat</h3>
+    ${choice('pace', 'Rythme', pace, paces)}
+    <p class="sub" id="p-pace">${PACES[pace][1]}</p>
+    <div class="foot"><button class="main" id="p-ok">Fermer</button></div>`;
   d.oninput = e => {
     const { id, name, value } = e.target;
     if (e.target.type === 'range') {
-      e.target.nextElementSibling.textContent = pc(+value);
+      e.target.nextElementSibling.textContent = percent(+value);
       volumes(+$('v-m').value, +$('v-f').value);
       store.set(id === 'v-m' ? 'music' : 'sound', value);
     }

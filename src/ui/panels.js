@@ -6,10 +6,14 @@ function addLog(t, cls = '') {
   $('log').prepend(l);
 }
 function drawPanels() {
-  battle.heroes.forEach((h, s) => {
-    const F = FACTIONS[h.f];
-    $('h' + s).innerHTML =
-      `${blason(h.f)}<div><strong>${heroName(s)}</strong><small class="t">${h.name ? '' : F.title + ', '}${F.short}</small>${h.max ? `<small class="mana">${glyph('icone-magie', 'points de magie')} ${h.mana}/${h.max}</small>` : ''}</div>`;
+  battle.heroes.forEach((hero, s) => {
+    const faction = FACTIONS[hero.f],
+      mana = `<small class="mana">${glyph('icone-magie', 'points de magie')} ${hero.mana}/${hero.max}</small>`;
+    $('h' + s).innerHTML = `${blason(hero.f)}<div>
+      <strong>${heroName(s)}</strong>
+      <small class="t">${hero.name ? '' : faction.title + ', '}${faction.short}</small>
+      ${hero.max ? mana : ''}
+    </div>`;
   });
   $('round').textContent =
     phase === 'deploy' ? 'Déploiement' : `Tour ${Math.min(battle.round, LAST_ROUND)} sur ${LAST_ROUND}`;
@@ -39,31 +43,30 @@ function drawCard() {
       ...(unit.def ? ['En défense (+1 en sauvegarde)'] : []),
       ...(unit.flee ? ['En fuite'] : []),
     ];
+  // Two columns, name and value. Armour piercing and shooting are only listed for units that have them.
+  const stats = [
+    ['Points de vie', `${unit.w}/${maxHp(unit)}`],
+    ['Corps à corps', `${type.a} att. à ${type.hit}+`],
+    (type.ap || type.dmg > 1) && ['Perforation, dégâts', `−${type.ap}, ${type.dmg}`],
+    ranged && [
+      `Tir, portée ${ranged.rng}`,
+      `${ranged.a} tir à ${ranged.hit}+${ranged.ap ? `, −${ranged.ap}` : ''}`,
+    ],
+    ['Sauvegarde', `${type.save}+`],
+    ['Mouvement', type.mv],
+    ['Initiative', type.init],
+    ['Moral', type.ld],
+  ];
+  const line = ([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`,
+    trait = t => `<p><b>${TRAITS[t][0]}.</b> ${TRAITS[t][1]}</p>`,
+    size = type.n === 1 ? 'créature seule' : `${count(unit)} sur ${type.n}`;
   $('card').innerHTML = `<div class="portrait">${mini(type.k, factionOf(unit))}</div>
-      <h3>${type.name}</h3>
-      <p class="who">${unit.side === mySide ? 'Votre armée' : 'Armée adverse'}, ${type.n === 1 ? 'créature seule' : `${count(unit)} sur ${type.n}`}</p>${advice(type.k)}<dl>
-      <dt>Points de vie</dt>
-      <dd>${unit.w}/${maxHp(unit)}</dd>
-      <dt>Corps à corps</dt>
-      <dd>${type.a} att. à ${type.hit}+</dd>${
-        type.ap || type.dmg > 1
-          ? `<dt>Perforation, dégâts</dt>
-      <dd>−${type.ap}, ${type.dmg}</dd>`
-          : ''
-      }${
-        ranged
-          ? `<dt>Tir, portée ${ranged.rng}</dt>
-      <dd>${ranged.a} tir à ${ranged.hit}+${ranged.ap ? `, −${ranged.ap}` : ''}</dd>`
-          : ''
-      }<dt>Sauvegarde</dt>
-      <dd>${type.save}+</dd>
-      <dt>Mouvement</dt>
-      <dd>${type.mv}</dd>
-      <dt>Initiative</dt>
-      <dd>${type.init}</dd>
-      <dt>Moral</dt>
-      <dd>${type.ld}</dd>
-      </dl>${type.tr.map(t => `<p><b>${TRAITS[t][0]}.</b> ${TRAITS[t][1]}</p>`).join('')}${effects.length ? `<p><b>En cours :</b> ${effects.join(', ')}</p>` : ''}`;
+    <h3>${type.name}</h3>
+    <p class="who">${unit.side === mySide ? 'Votre armée' : 'Armée adverse'}, ${size}</p>
+    ${advice(type.k)}
+    <dl>${stats.filter(Boolean).map(line).join('')}</dl>
+    ${type.tr.map(trait).join('')}
+    ${effects.length ? `<p><b>En cours :</b> ${effects.join(', ')}</p>` : ''}`;
 }
 const isMyTurn = () => phase === 'play' && !busy && !auto && battle.cur?.side === mySide;
 function drawActions() {
@@ -85,25 +88,26 @@ function drawActions() {
       '<button class="main wide" data-a="ok">Confirmer</button><button data-a="cancel">Annuler</button>';
     return;
   }
+  // On a phone the spells do not fit beside the other buttons: a Magic button opens and closes them.
   const hero = battle.heroes[mySide],
-    fold = smallScreen.matches && !magicOpen,
-    can = isMyTurn() ? '' : 'disabled';
-  const spells = !hero.max
-    ? ''
-    : fold
-      ? `<button data-a="magic" ${isMyTurn() && !hero.cast ? '' : 'disabled'}>${glyph('icone-magie', 'Magie')}Magie<b>${hero.mana}</b></button>`
-      : (smallScreen.matches ? '<button data-a="fold" aria-label="Fermer la magie">✕</button>' : '') +
-        FACTIONS[battle.heroes[mySide].f].spells
-          .map(
-            k =>
-              `<button class="spell" data-s="${k}" title="${SPELLS[k].text}" aria-pressed="${spell === k}" ${isMyTurn() && castable(battle, mySide, k) && spellTargets(battle, mySide, k).length ? '' : 'disabled'}>${SPELLS[k].name}<b>${SPELLS[k].mana}</b></button>`,
-          )
-          .join('');
-  el.innerHTML =
-    spells +
-    (smallScreen.matches && magicOpen && hero.max
-      ? ''
-      : `<span class="gap"></span><button data-a="advise" title="Propose une action et l’explique" ${can}>Conseil</button><button data-a="wait" title="Agir plus tard dans le tour (W)" ${isMyTurn() && !battle.cur.wait ? '' : 'disabled'}>Attendre</button><button data-a="defend" title="Rester sur place, +1 en sauvegarde (D)" ${can}>Défendre</button>`);
+    isPhone = smallScreen.matches,
+    off = allowed => (allowed ? '' : 'disabled');
+  const spellButton = k => {
+    const usable = isMyTurn() && castable(battle, mySide, k) && spellTargets(battle, mySide, k).length > 0;
+    return `<button class="spell" data-s="${k}" title="${SPELLS[k].text}" aria-pressed="${spell === k}" ${off(usable)}>${SPELLS[k].name}<b>${SPELLS[k].mana}</b></button>`;
+  };
+  let spells = '';
+  if (hero.max && isPhone && !magicOpen)
+    spells = `<button data-a="magic" ${off(isMyTurn() && !hero.cast)}>${glyph('icone-magie', 'Magie')}Magie<b>${hero.mana}</b></button>`;
+  else if (hero.max) {
+    if (isPhone) spells = '<button data-a="fold" aria-label="Fermer la magie">✕</button>';
+    spells += FACTIONS[hero.f].spells.map(spellButton).join('');
+  }
+  const orders = `<span class="gap"></span>
+    <button data-a="advise" title="Propose une action et l’explique" ${off(isMyTurn())}>Conseil</button>
+    <button data-a="wait" title="Agir plus tard dans le tour (W)" ${off(isMyTurn() && !battle.cur.wait)}>Attendre</button>
+    <button data-a="defend" title="Rester sur place, +1 en sauvegarde (D)" ${off(isMyTurn())}>Défendre</button>`;
+  el.innerHTML = spells + (isPhone && magicOpen && hero.max ? '' : orders);
 }
 function setTray(html) {
   $('tray').innerHTML = html;

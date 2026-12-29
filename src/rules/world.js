@@ -2,7 +2,23 @@ import { FACTIONS, PLAYABLE, UNITS } from './armies.js';
 import { act, advance, alive, cast, count, newBattle } from './engine.js';
 import { options, pickSpell } from './ai.js';
 import { MAP } from './map.js';
-// The conquest: territories, gold, heroes and the rival powers. No display here. The whole state is plain JSON.
+// The campaign: territories, gold, heroes and the rival powers. No display here.
+//
+// The whole campaign is plain JSON, saved as it is in the browser. So do not rename its fields: games already saved
+// would no longer open. If the shape must change, raise `v` and convert the older saves in refresh().
+//
+// A campaign, made by newCampaign():
+//   v        version of the format
+//   me       faction of the player; level: index in LEVELS; seed: state of the random generator
+//   turn     week number, from 1
+//   terr     territories by key: o owner or null, guard [[unit, number], ...] of a free land,
+//            loot: gold, or the key of an artefact
+//   fac      realms by faction: gold, pool (recruits waiting, for each of the five units), works (levels), out, heroes
+//   news     sentences to show at the end of the week
+//   over     null, then { win: faction, or null when the player is beaten }
+//
+// A hero: id, f faction, name, at territory or null when not in play, army (number of each of the five units),
+//   mv moves left, xp, lvl, due (skills to choose), sk { skill: level }, arts [artefact keys]
 export const GROUPS = {
   iles: ['Îles du Couchant', 70],
   hispanies: ['Hispanies', 60],
@@ -109,6 +125,7 @@ export function refresh(campaign) {
   }
   return campaign;
 }
+// The neighbours of each territory, by 'route' (road), 'col' (mountain pass) or 'mer' (sea).
 export const LINKS = Object.fromEntries(Object.keys(MAP.terr).map(k => [k, {}]));
 for (const e of Object.keys(MAP.adj)) {
   const [a, b] = e.split('-'),
@@ -158,6 +175,7 @@ const GROWTH = [0.24, 0.24, 0.24, 0.22, 0.22],
   CAP = 5,
   HERO_COST = 350;
 
+// Same generator as rng() in engine.js, but its state is saved with the campaign.
 const nextRandom = campaign => {
   campaign.seed = (campaign.seed + 0x6d2b79f5) >>> 0;
   let t = campaign.seed;
@@ -166,6 +184,7 @@ const nextRandom = campaign => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 export const units = f => FACTIONS[f].units;
+// Value of a list of troops in points.
 export const power = a => a.reduce((s, [k, n]) => s + UNITS[k].cost * n, 0);
 export const lands = (campaign, faction) =>
     Object.keys(campaign.terr).filter(k => campaign.terr[k].o === faction),
@@ -175,18 +194,22 @@ export const lords = (campaign, faction) => campaign.fac[faction].heroes.filter(
     for (const f of PLAYABLE) for (const hero of campaign.fac[f].heroes) if (hero.at === k) return hero;
     return null;
   };
+// The army of a hero as [unit key, number] pairs, without the empty ones.
 export const list = hero => hero.army.map((n, i) => [units(hero.f)[i].k, n]).filter(x => x[1] > 0);
+// All that the skills and artefacts of a hero add up to.
 export const bonus = hero => {
   const total = { melee: 0, shot: 0, ld: 0, mana: 0, move: 0, gold: 0 };
   for (const [k, n] of Object.entries(hero.sk)) for (const e in SKILLS[k][2]) total[e] += SKILLS[k][2][e] * n;
   for (const k of hero.arts) for (const e in ARTS[k][2]) total[e] += ARTS[k][2][e];
   return total;
 };
+// An army with its hero, for the odds. The weights are rough estimates, checked with tools/campaign.mjs.
 export const strength = hero => {
   const b = bonus(hero);
   return power(list(hero)) * (1 + b.melee * 0.6 + b.shot * 0.3 + b.ld * 0.05 + b.mana * 0.01);
 };
 export const speedOf = hero => 2 + bonus(hero).move;
+// The garrison that every owned territory gets for nothing. It grows with the weeks and the ramparts.
 export const militia = (campaign, k) => {
   const land = campaign.terr[k],
     m =
@@ -208,6 +231,7 @@ export function defenders(campaign, k) {
     .filter(u => sum[u.k])
     .map(u => [u.k, sum[u.k]]);
 }
+// Strength of everybody who defends a territory, comparable with strength().
 export const defence = (campaign, k) => {
   const hero = lordAt(campaign, k);
   return power(defenders(campaign, k)) + (hero ? strength(hero) - power(list(hero)) : 0);
@@ -274,6 +298,7 @@ export function newCampaign(me, level, seed) {
   return campaign;
 }
 export const yields = k => (GREAT.includes(k) ? 110 : 35);
+// Gold per week. Holding a whole group of territories pays extra; rivals earn less on the easier levels.
 export function income(campaign, faction) {
   let gold = 0;
   for (const k of lands(campaign, faction)) gold += yields(k);
@@ -284,6 +309,7 @@ export function income(campaign, faction) {
   for (const hero of lords(campaign, faction)) gold += bonus(hero).gold;
   return Math.round(gold * (faction === campaign.me ? 1 : LEVELS[campaign.level][1]));
 }
+// New recruits per week. Without a great city, there are none.
 export const growth = (campaign, faction) => {
   const n = greats(campaign, faction).length,
     m = (n ? 1 + 0.4 * (n - 1) : 0) * (1 + 0.25 * campaign.fac[faction].works.casernes);
@@ -329,6 +355,7 @@ export function recruit(campaign, hero, n) {
     hero.army[i] += x;
   });
 }
+// The best units first, as far as the gold and the recruits allow.
 export function bestRecruits(campaign, hero) {
   let g = campaign.fac[hero.f].gold;
   const n = [0, 0, 0, 0, 0];
@@ -347,6 +374,7 @@ export function build(campaign, faction, w) {
   campaign.fac[faction].works[w]++;
 }
 export const heroCost = (campaign, faction) => HERO_COST * lords(campaign, faction).length;
+// Where a new hero can arrive: a great city without a hero.
 export const heroSeat = (campaign, faction) => greats(campaign, faction).find(k => !lordAt(campaign, k));
 export function hire(campaign, faction) {
   const hero = campaign.fac[faction].heroes.find(x => !x.at),
@@ -360,6 +388,7 @@ export function hire(campaign, faction) {
   return hero;
 }
 export const xpFor = l => (35 * l * (l + 1)) / 2;
+// Two skills to choose from when a hero gains a level.
 export function choices(campaign, hero) {
   const k = Object.keys(SKILLS).filter(s => (hero.sk[s] || 0) < 3 && !(s === 'route' && hero.sk[s]));
   const a = k.splice(Math.floor(nextRandom(campaign) * k.length), 1)[0];
@@ -394,6 +423,7 @@ export function setBattle(campaign, hero, k) {
 }
 export const openBattle = (campaign, battlePlan) =>
   newBattle(battlePlan.f[0], battlePlan.f[1], Math.floor(nextRandom(campaign) * 2 ** 32), battlePlan.setup);
+// Plays a battle to its end without showing it: rivals between themselves, or at the player's request.
 export function autoPlay(battle) {
   if (!battle.cur && !battle.over) advance(battle);
   while (!battle.over) {
@@ -479,6 +509,7 @@ export function settle(campaign, battlePlan, battle) {
   check(campaign);
   return result;
 }
+// Powers without hero nor great city collapse. Then looks for a winner.
 export function check(campaign) {
   for (const f of PLAYABLE)
     if (!campaign.fac[f].out && !lords(campaign, f).length && !greats(campaign, f).length) {
@@ -568,6 +599,7 @@ export function counsel(campaign, hero, bold = 1.35) {
   const k = route(campaign, hero, x => campaign.terr[x].o !== faction && me / defence(campaign, x) >= bold);
   return k ? { t: 'go', k, why: 'front' } : { t: 'stay' };
 }
+// Whether the realm is large and rich enough for one more hero.
 export const needsHero = (campaign, faction) => {
   const n = lords(campaign, faction).length;
   return (
@@ -611,6 +643,7 @@ export function rival(campaign, faction) {
   }
   return null;
 }
+// The turn of the week: gold, recruits, moves of the heroes. Free guards grow every four weeks.
 export function newWeek(campaign) {
   campaign.turn++;
   for (const f of PLAYABLE) {

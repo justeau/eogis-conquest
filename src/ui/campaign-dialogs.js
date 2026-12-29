@@ -1,10 +1,11 @@
 // ---- Dialogs
+// Shows a window with buttons and gives back the value of the one pressed. Escape does not close it.
 function askPlayer(html, buttons) {
   return new Promise(r => {
     const d = $('ask');
-    d.innerHTML =
-      html +
-      `<div class="foot">${buttons.map(([v, t], i) => `<button data-v="${v}" class="${i ? '' : 'main'}">${t}</button>`).join('')}</div>`;
+    const button = ([value, text], i) =>
+      `<button data-v="${value}" class="${i ? '' : 'main'}">${text}</button>`;
+    d.innerHTML = `${html}<div class="foot">${buttons.map(button).join('')}</div>`;
     d.oncancel = e => e.preventDefault();
     d.onclick = e => {
       const b = e.target.closest('[data-v]');
@@ -17,6 +18,7 @@ function askPlayer(html, buttons) {
     d.scrollTop = 0;
   });
 }
+// One choice of skill for each level gained.
 async function levelUp(hero) {
   while (hero.due > 0) {
     sfx('level');
@@ -34,6 +36,7 @@ async function levelUp(hero) {
   }
   saveCampaign();
 }
+// The recruiting window, opened with the best purchase already filled in.
 async function hireTroops(hero) {
   const f = hero.f,
     realm = campaign.fac[f],
@@ -41,16 +44,25 @@ async function hireTroops(hero) {
     d = $('ask');
   await new Promise(done => {
     const draw = () => {
-      const p = price(f, n);
+      const total = price(f, n);
+      const row = (u, i) => {
+        const max = Math.floor(realm.pool[i]),
+          canAdd = n[i] < max && total + u.cost <= realm.gold;
+        return `<div>
+          <div class="crest" style="${colors(f)}">${icon(u.k)}</div>
+          <span><b>${u.name}</b><small>${u.cost}${GOLD} pièce, ${max} disponible${max > 1 ? 's' : ''}, ${hero.army[i]} dans l’armée</small></span>
+          <button data-i="${i}" data-d="-1" ${n[i] ? '' : 'disabled'} aria-label="Moins">−</button>
+          <output>${n[i]}</output>
+          <button data-i="${i}" data-d="1" ${canAdd ? '' : 'disabled'} aria-label="Plus">+</button>
+        </div>`;
+      };
       d.innerHTML = `<h2>Recruter à ${landInfo(hero.at).city}</h2>
         <p>Vous avez ${realm.gold}${GOLD}. De nouvelles recrues arrivent chaque semaine.</p>
-        <div class="shop">${units(f)
-          .map((u, i) => {
-            const max = Math.floor(realm.pool[i]);
-            return `<div>${`<div class="crest" style="${colors(f)}">${icon(u.k)}</div>`}<span><b>${u.name}</b><small>${u.cost}${GOLD} pièce, ${max} disponible${max > 1 ? 's' : ''}, ${hero.army[i]} dans l’armée</small></span><button data-i="${i}" data-d="-1" ${n[i] ? '' : 'disabled'} aria-label="Moins">−</button><output>${n[i]}</output><button data-i="${i}" data-d="1" ${n[i] < max && p + u.cost <= realm.gold ? '' : 'disabled'} aria-label="Plus">+</button></div>`;
-          })
-          .join('')}</div>
-          <div class="foot"><button class="main" data-v="ok" ${p ? '' : 'disabled'}>Recruter pour ${p}${GOLD}</button><button data-v="no">Fermer</button></div>`;
+        <div class="shop">${units(f).map(row).join('')}</div>
+        <div class="foot">
+          <button class="main" data-v="ok" ${total ? '' : 'disabled'}>Recruter pour ${total}${GOLD}</button>
+          <button data-v="no">Fermer</button>
+        </div>`;
     };
     draw();
     d.oncancel = () => done();
@@ -76,38 +88,52 @@ async function hireTroops(hero) {
   saveCampaign();
   drawCampaign();
 }
+// What the realm window shows: gold, works to build, a new hero to hire, and how the powers stand.
+function realmHtml() {
+  const me = campaign.me,
+    realm = campaign.fac[me],
+    seat = heroSeat(campaign, me),
+    cost = heroCost(campaign, me),
+    heroes = lords(campaign, me).length,
+    weekly = growth(campaign, me);
+  const recruits = units(me)
+    .map((u, i) => `${weekly[i] >= 1.5 ? Math.round(weekly[i]) : 'quelques'} ${u.name.toLowerCase()}`)
+    .join(', ');
+  const work = ([key, [name, text]]) => {
+    const level = realm.works[key],
+      price = workCost(campaign, me, key),
+      open = level < WORK_MAX;
+    return `<div>
+      <span><b>${name}${level ? ', niveau ' + level : ''}</b><small>${text}</small></span>
+      <button data-v="${key}" ${open && realm.gold >= price ? '' : 'disabled'}>${open ? price + GOLD : 'Complet'}</button>
+    </div>`;
+  };
+  let arrival = 'Il faut une grande cité sans héros.';
+  if (heroes >= 3) arrival = 'Vous en avez déjà trois.';
+  else if (seat) arrival = `Il arrive à ${landInfo(seat).city} avec une petite troupe.`;
+  const standing = f =>
+    campaign.fac[f].out
+      ? 'vaincue'
+      : `${plural(lands(campaign, f).length, 'territoire')}, ${plural(greats(campaign, f).length, 'grande')} cité${greats(campaign, f).length > 1 ? 's' : ''}`;
+  return `${poster(me)}<h2>${FACTIONS[me].name}</h2>
+    <p>${realm.gold}${GOLD}, ${income(campaign, me)} de plus chaque semaine. Recrues par semaine : ${recruits}.</p>
+    <div class="shop">
+      ${Object.entries(WORKS).map(work).join('')}
+      <div>
+        <span><b>Nouveau héros</b><small>${arrival}</small></span>
+        <button data-v="hero" ${heroes < 3 && seat && realm.gold >= cost ? '' : 'disabled'}>${cost}${GOLD}</button>
+      </div>
+    </div>
+    <h3>Les puissances</h3>
+    <table>${PLAYABLE.map(f => `<tr><td>${FACTIONS[f].name}</td><td>${standing(f)}</td></tr>`).join('')}</table>
+    <div class="foot"><button class="main" data-v="">Fermer</button></div>`;
+}
+// Stays open after each purchase, until the player closes it.
 async function openRealm() {
   for (;;) {
-    const realm = campaign.fac[campaign.me],
-      seat = heroSeat(campaign, campaign.me),
-      hc = heroCost(campaign, campaign.me),
-      n = lords(campaign, campaign.me).length,
-      g = growth(campaign, campaign.me);
     const d = $('ask'),
       v = await new Promise(r => {
-        d.innerHTML = `${poster(campaign.me)}<h2>${FACTIONS[campaign.me].name}</h2>
-          <p>${realm.gold}${GOLD}, ${income(campaign, campaign.me)} de plus chaque semaine. Recrues par semaine : ${units(
-            campaign.me,
-          )
-            .map((u, i) => `${g[i] >= 1.5 ? Math.round(g[i]) : 'quelques'} ${u.name.toLowerCase()}`)
-            .join(', ')}.</p>
-      <div class="shop">${Object.entries(WORKS)
-        .map(([w, x]) => {
-          const l = realm.works[w],
-            c = workCost(campaign, campaign.me, w);
-          return `<div><span><b>${x[0]}${l ? ', niveau ' + l : ''}</b><small>${x[1]}</small></span><button data-v="${w}" ${l < WORK_MAX && realm.gold >= c ? '' : 'disabled'}>${l < WORK_MAX ? c + GOLD : 'Complet'}</button></div>`;
-        })
-        .join(
-          '',
-        )}<div><span><b>Nouveau héros</b><small>${n >= 3 ? 'Vous en avez déjà trois.' : seat ? `Il arrive à ${landInfo(seat).city} avec une petite troupe.` : 'Il faut une grande cité sans héros.'}</small></span><button data-v="hero" ${n < 3 && seat && realm.gold >= hc ? '' : 'disabled'}>${hc}${GOLD}</button></div>
-          </div>
-      <h3>Les puissances</h3>
-        <table>${PLAYABLE.map(
-          f => `<tr><td>${FACTIONS[f].name}</td>
-        <td>${campaign.fac[f].out ? 'vaincue' : `${plural(lands(campaign, f).length, 'territoire')}, ${plural(greats(campaign, f).length, 'grande')} cité${greats(campaign, f).length > 1 ? 's' : ''}`}</td>
-        </tr>`,
-        ).join('')}</table>
-        <div class="foot"><button class="main" data-v="">Fermer</button></div>`;
+        d.innerHTML = realmHtml();
         d.oncancel = () => r('');
         d.onclick = e => {
           const b = e.target.closest('[data-v]');

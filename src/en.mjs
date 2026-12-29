@@ -2,8 +2,8 @@
 // WORDS are the other texts, exactly as they stand in the source. The build stops when one is missing or no longer used.
 export const PHRASES = [
   ['ui/shared.js', "`${n} ${s}${n > 1 ? 's' : ''}`", "`${n} ${n === 1 ? s : PLURALS[s] || s + 's'}`"],
-  ['ui/home.js', "plural(rec[0], 'victoire')", "plural(rec[0], 'victory')"],
-  ['ui/forecast.js', '<b>${s.name}</b> sur ${target', '<b>${s.name}</b> on ${target'],
+  ['ui/home.js', "plural(won, 'victoire')", "plural(won, 'victory')"],
+  ['ui/forecast.js', '<b>${spell.name}</b> sur ${target', '<b>${spell.name}</b> on ${target'],
   ['ui/forecast.js', "'sur ' + s + '+'", "'on ' + s + '+'"],
   ['ui/playback.js', '} lance ${SPELLS[event.k].name} sur ${', '} casts ${SPELLS[event.k].name} on ${'],
   [
@@ -13,15 +13,11 @@ export const PHRASES = [
   ],
   [
     'ui/playback.js',
-    "${plural(event.hits - event.fails, 'touche')} parée${event.hits - event.fails > 1 ? 's' : ''}",
-    '${event.hits - event.fails} saved',
+    "${plural(hits - fails, 'touche')} parée${hits - fails > 1 ? 's' : ''}",
+    '${hits - fails} saved',
   ],
   ['ui/playback.js', "event.retal ? 'contre ' : ''", "event.retal ? 'against ' : ''"],
-  [
-    'ui/playback.js',
-    "plural(event.lost, 'point') + ' de vie en moins'",
-    "plural(event.lost, 'hit point') + ' lost'",
-  ],
+  ['ui/playback.js', "plural(lost, 'point') + ' de vie en moins'", "plural(lost, 'hit point') + ' lost'"],
   ['rules/engine.js', "why.push('hauteur')", "why.push('high ground')"],
   ['ui/art.js', "glyph('icone-or', 'or')", "glyph('icone-or', 'gold')"],
   ['ui/campaign.js', "FACTIONS[f].short : 'libre'", "FACTIONS[f].short : 'free'"],

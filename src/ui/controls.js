@@ -1,4 +1,5 @@
 // ---- Pointer and keyboard
+// The nearest hex, with the position of the pointer in the units of the drawing.
 function hexUnderPointer(ev) {
   const svg = $('field'),
     p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
@@ -161,6 +162,7 @@ addEventListener('keydown', ev => {
   if (isMyTurn() && k === 'w' && !battle.cur.wait) giveOrder({ t: 'wait' });
   if (isMyTurn() && k === 'd') giveOrder({ t: 'defend' });
 });
+// 'step' waits for a tap after each result; 1, 2 and 4 are speeds.
 const setPace = v => {
   pace = v;
   store.set('pace', pace);

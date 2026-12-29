@@ -5,6 +5,7 @@ let campaign = null,
   view = null,
   locked = false,
   panelNote = '';
+// The game in progress, or null. A finished or unreadable one does not count.
 const savedCampaign = () => {
   try {
     const c = JSON.parse(store.get('conquest'));

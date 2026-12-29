@@ -1,3 +1,4 @@
+// Opens the map on a campaign, new or saved.
 function openCampaign(c) {
   campaign = c;
   locked = false;
@@ -13,20 +14,22 @@ function openCampaign(c) {
   if (selectedLand && innerWidth < 900) centreOn(selectedLand);
   drawCampaign();
 }
+// Choice of the power and the level.
 async function openNewCampaign() {
   const d = $('ask');
   let f = 'royaume',
     lv = 0;
   if (FACTIONS[store.get('army')] && store.get('army') !== 'neutre') f = store.get('army');
+  const level = ([name], i) =>
+    `<label><input type="radio" name="lv" value="${i}" ${i === lv ? 'checked' : ''}> ${name}</label>`;
   d.innerHTML = `<h2>La Guerre des Sept Cités</h2>
     <p>Trois puissances se disputent 39 territoires. La première qui tient sept grandes cités, sur les ${GREAT.length} du monde, l’emporte.</p>
-    <div class="pick">${PLAYABLE.map(
-      k => `<label><input type="radio" name="cf" value="${k}" ${k === f ? 'checked' : ''}><div class="top" data-f="${k}" style="${colors(k)}">${ART['blason-' + k] ? blason(k) : icon(CREST[k])}</div>
-    <div class="txt"><strong>${FACTIONS[k].name}</strong><p>Part de ${landInfo(HOME[k][0]).city}. ${FACTIONS[k].motto}</p>
-    </div>
-    </label>`,
-    ).join('')}</div>
-    <div class="foot"><fieldset><legend>Difficulté</legend>${LEVELS.map(([n], i) => `<label><input type="radio" name="lv" value="${i}" ${i === lv ? 'checked' : ''}> ${n}</label>`).join('')}</fieldset><button data-v="no">Retour</button><button class="main" data-v="go">Commencer</button></div>`;
+    ${armies('cf', f, k => `Part de ${landInfo(HOME[k][0]).city}. ${FACTIONS[k].motto}`)}
+    <div class="foot">
+      <fieldset><legend>Difficulté</legend>${LEVELS.map(level).join('')}</fieldset>
+      <button data-v="no">Retour</button>
+      <button class="main" data-v="go">Commencer</button>
+    </div>`;
   // Opened from the home page: same painted background, no game showing behind; Escape goes back home.
   d.classList.add('first');
   d.onclose = () => {
@@ -60,11 +63,21 @@ async function openNewCampaign() {
   };
   d.showModal();
 }
+// The large card of the home page.
 const campaignCard = () => {
   const c = savedCampaign();
-  return `<section class="card war"><span class="pic" style="background-image:var(--p-campagne)"></span><div class="txt"><h2>La Guerre des Sept Cités</h2>
-    <p>${c ? `Partie en cours : ${FACTIONS[c.me].name}, semaine ${c.turn}. Grandes cités : ${greats(c, c.me).length} sur ${GOAL}.` : 'Levez une armée, déplacez vos héros et prenez sept cités avant vos rivaux.'}</p>
-    <div class="learn">${c ? '<button class="main" data-c="load">Continuer</button>' : ''}<button class="${c ? '' : 'main'}" data-c="new">Nouvelle conquête</button></div>
+  let text = 'Levez une armée, déplacez vos héros et prenez sept cités avant vos rivaux.';
+  if (c)
+    text = `Partie en cours : ${FACTIONS[c.me].name}, semaine ${c.turn}. Grandes cités : ${greats(c, c.me).length} sur ${GOAL}.`;
+  return `<section class="card war">
+    <span class="pic" style="background-image:var(--p-campagne)"></span>
+    <div class="txt">
+      <h2>La Guerre des Sept Cités</h2>
+      <p>${text}</p>
+      <div class="learn">
+        ${c ? '<button class="main" data-c="load">Continuer</button>' : ''}
+        <button class="${c ? '' : 'main'}" data-c="new">Nouvelle conquête</button>
+      </div>
     </div>
-    </section>`;
+  </section>`;
 };

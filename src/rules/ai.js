@@ -18,13 +18,17 @@ import {
   value,
   COLS,
 } from './engine.js';
-// Looks at every action of the current unit, weighs expected losses on both sides and the danger of the hex it ends on.
+// The computer player. It looks one action ahead: every action of the current unit gets a score, in points of army value,
+// from the likely losses on both sides and the danger of the hex where it ends. The best score is played.
+// The Advice button shows the same choice to the player. The factors were set by hand, with tools/simulate.mjs.
 export const costPerHp = unit => unit.T.cost / unit.T.hp;
+// Value of the damage done. Finishing a unit is worth more; one that already flees, less.
 const gainFrom = (target, expected) =>
   Math.min(target.w, expected) *
   costPerHp(target) *
   (expected >= target.w ? 1.25 : 1) *
   (target.flee ? 0.8 : 1);
+// For each enemy, the hexes that it could strike next turn.
 function threats(battle, side) {
   return alive(battle, 1 - side)
     .filter(e => !e.flee)
@@ -35,6 +39,7 @@ function threats(battle, side) {
       return { e, z, shoot: canShoot(battle, e) };
     });
 }
+// Value that the enemies could take from this unit if it stood on hex i.
 function danger(battle, unit, i, threatList) {
   const old = unit.pos;
   unit.pos = i;
@@ -48,6 +53,7 @@ function danger(battle, unit, i, threatList) {
   unit.pos = old;
   return s;
 }
+// All the actions of a unit with their scores (s), best first.
 export function options(battle, unit = battle.cur) {
   const threatList = threats(battle, unit.side),
     paths = reachableHexes(battle, unit),
@@ -108,6 +114,7 @@ export function options(battle, unit = battle.cur) {
   choices.push({ A: { t: 'defend' }, s: -dangerAt(unit.pos) * (unit.T.r ? 0.2 : 0.12) - 1.5 });
   return choices.sort((a, b) => b.s - a.s);
 }
+// The best spell to cast now, or null when none is worth its mana.
 export function pickSpell(battle) {
   const unit = battle.cur,
     side = unit.side,
@@ -142,6 +149,7 @@ export function pickSpell(battle) {
               : 0;
           }
         }
+        // Below this return, the mana is better kept for later.
         const ratio = benefit / spell.mana;
         if (ratio > 4.5 && (!best || ratio > best.r)) best = { k: key, id: target.id, r: ratio };
       }

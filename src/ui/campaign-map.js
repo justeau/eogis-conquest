@@ -10,6 +10,7 @@ const SEASONS = [
   season = () => SEASONS[Math.floor((campaign.turn - 1) / 4) % 4];
 let mapFx = null,
   fires = [];
+// Sea lanes are curves: three points, and along() gives the place at t between 0 and 1.
 const laneCurve = e => {
     const [a, b] = e.split('-').map(landInfo);
     return [a, { x: (a.x + b.x) / 2 + (a.y - b.y) * 0.16, y: (a.y + b.y) / 2 + (b.x - a.x) * 0.16 }, b];
@@ -18,6 +19,7 @@ const laneCurve = e => {
     (1 - t) ** 2 * a.x + 2 * t * (1 - t) * m.x + t * t * b.x,
     (1 - t) ** 2 * a.y + 2 * t * (1 - t) * m.y + t * t * b.y,
   ];
+// Draws the whole map once, when the campaign opens. drawState() then updates what changes.
 function drawMap() {
   const castle =
       '<path d="M-11 8V-6h4v3h3v-9h8v9h3v-3h4V8z"/><path d="M-2 8V3a2 2 0 0 1 4 0V8z" class="door"/><path class="pole" d="M0-12V-24"/><path class="flag" d="M0-24L12-20.500L0-17z"/>',
@@ -76,6 +78,22 @@ function drawMap() {
   };
   const passes = PASS.map(mid).filter(Boolean),
     pic = (n, h) => stand(ART['carte-' + n], h);
+  const drawnBit = ([x, y, k]) => `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)})">${bit[k]}</g>`;
+  // The mark of a town: the painted picture when there is one, else a small drawing.
+  const mark = k => {
+    if (GREAT.includes(k))
+      return ART['carte-cite-neutre']
+        ? '<g transform="translate(0 9)" class="cite"></g>'
+        : `<g class="castle">${castle}</g>`;
+    return ART['carte-village']
+      ? `<g transform="translate(0 7)">${pic('village', 21)}</g>`
+      : '<path class="hut" d="M-6 4V-1L0-6L6-1V4z"/>';
+  };
+  const town = k => {
+    const { x, y, name } = landInfo(k),
+      [dx, dy] = SHIFT[k] || [0, 0];
+    return `<g class="town" id="tw-${k}" transform="translate(${x} ${y})">${mark(k)}<text x="${dx}" y="${21 + dy}">${name}</text></g>`;
+  };
   $('map').classList.toggle('painted', PAINTED);
   $('map').innerHTML = `<svg id="mapsvg" role="img" aria-label="Carte des territoires">
       <defs>
@@ -100,11 +118,16 @@ function drawMap() {
     </g>`
       : '<path class="serpent" d="M70 560q8-22 20 0t20 0t20 0q6-26 22-20l10 4l-8 5q-8 1-10 14"/>'
   }
-  ${lane('')}<g id="lands">${keys.map(k => `<path class="land" data-k="${k}" d="${landInfo(k).d}"/>`).join('')}</g>${lane(' over')}<g class="bits">${PAINTED ? '' : bits.map(([x, y, k]) => `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)})">${bit[k]}</g>`).join('')}</g>
+  ${lane('')}
+  <g id="lands">${keys.map(k => `<path class="land" data-k="${k}" d="${landInfo(k).d}"/>`).join('')}</g>
+  ${lane(' over')}
+  <g class="bits">${PAINTED ? '' : bits.map(drawnBit).join('')}</g>
   <g class="peaks">${PAINTED ? '' : passes.map(m => `<g transform="translate(${m[0]} ${m[1]})">${peak}</g>`).join('')}</g>
     <g id="marks"></g>
     </svg>
-  <svg id="maptop" aria-hidden="true">${keys.map(k => `<g class="town" id="tw-${k}" transform="translate(${landInfo(k).x} ${landInfo(k).y})">${GREAT.includes(k) ? (ART['carte-cite-neutre'] ? '<g transform="translate(0 9)" class="cite"></g>' : `<g class="castle">${castle}</g>`) : ART['carte-village'] ? `<g transform="translate(0 7)">${pic('village', 21)}</g>` : '<path class="hut" d="M-6 4V-1L0-6L6-1V4z"/>'}<text x="${SHIFT[k]?.[0] || 0}" y="${21 + (SHIFT[k]?.[1] || 0)}">${landInfo(k).name}</text></g>`).join('')}<g id="lords"></g>
+  <svg id="maptop" aria-hidden="true">
+    ${keys.map(town).join('')}
+    <g id="lords"></g>
     </svg>
     <div class="tint"></div>
     <div class="zoom"><button data-z=".7" aria-label="Agrandir">+</button><button data-z="1.430" aria-label="Réduire">−</button></div>`;
@@ -257,6 +280,7 @@ function drawMap() {
   ]);
   mapFx.sky(season()[1]);
 }
+// Smoke, sparks and noise where a battle takes place.
 const battleAt = (k, big) => {
   const { x, y } = landInfo(k);
   sfx('clash');
@@ -272,6 +296,7 @@ const battleAt = (k, big) => {
   });
   mapFx.add({ kind: 'ring', x, y, r: 44, color: '#fff3c4', size: 5, life: 0.7 });
 };
+// The week announced over the map.
 function banner(t, sub) {
   const e = document.createElement('div');
   e.className = 'week';
@@ -280,6 +305,7 @@ function banner(t, sub) {
   setTimeout(() => e.remove(), 2200);
 }
 const pause = ms => new Promise(r => setTimeout(r, calm ? ms / 3 : ms));
+// Applies `view`: x, y is the centre and w the width shown. Keeps the map within the screen.
 function setView() {
   const b = $('map').getBoundingClientRect();
   if (!b.width) return;
@@ -298,6 +324,7 @@ function centreOn(k) {
   view.y = landInfo(k).y;
   setView();
 }
+// What changes during the game: owners, possible moves, cities and heroes.
 function drawState() {
   for (const p of document.querySelectorAll('#lands .land')) {
     const o = campaign.terr[p.dataset.k].o;
@@ -350,13 +377,17 @@ function drawState() {
       e.style.transform = `translate(${landInfo(hero.at).x + (GREAT.includes(hero.at) ? 25 : 16)}px,${landInfo(hero.at).y + 3}px)`;
     }
 }
+// Redraws everything after an order.
 function drawCampaign() {
   drawState();
   const realm = campaign.fac[campaign.me];
   $('round').textContent = `Semaine ${campaign.turn}, ${season()[0]}`;
   $('map').dataset.season = SEASONS.indexOf(season());
+  const city = ART['carte-cite-neutre'],
+    cityIcon = city ? `<img class="glyph city" src="${city.src}" alt="">` : '';
   $('purse').innerHTML =
-    `<span><b>${realm.gold}</b>${GOLD} <i>+${income(campaign, campaign.me)}</i></span><span>${ART['carte-cite-neutre'] ? `<img class="glyph city" src="${ART['carte-cite-neutre'].src}" alt="">` : ''}<b>${greats(campaign, campaign.me).length}</b> sur ${GOAL} grandes cités</span>`;
+    `<span><b>${realm.gold}</b>${GOLD} <i>+${income(campaign, campaign.me)}</i></span>` +
+    `<span>${cityIcon}<b>${greats(campaign, campaign.me).length}</b> sur ${GOAL} grandes cités</span>`;
   for (const b of $('orders').children) b.disabled = locked;
   drawPanel();
 }

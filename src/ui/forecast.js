@@ -1,4 +1,5 @@
 // ---- What the pointer proposes
+// The order that a tap at this place would give. An attack comes from the free side nearest to the pointer.
 function orderAt(i, px, py) {
   if (i == null || !isMyTurn()) return null;
   const unit = battle.cur,
@@ -18,57 +19,57 @@ function orderAt(i, px, py) {
   }
   return !t && reachable.has(i) ? { t: 'move', to: i } : null;
 }
+// The text shown before the player confirms: likely losses on both sides, and whether the exchange is a good one.
 function forecast(order) {
   const unit = battle.cur,
-    target = order.target != null && unitById(order.target),
-    loss = (x, e) =>
-      e >= x.w
-        ? 'destruction probable'
-        : x.T.hp > 1
-          ? roughly(Math.min(x.w, e)) + ' point(s) de vie sur ' + x.w
-          : roughly(Math.min(x.w, e)) + ' perte(s) sur ' + count(x);
-  if (order.t === 'cast') {
-    const s = SPELLS[order.k];
-    return `<p><b>${s.name}</b> sur ${target.T.name}${s.dice ? ` : ${loss(target, spellExp(target, s))}, sauvegarde ${saveText(spellSave(target, s))}` : ''}</p>
-      <p class="sub">${s.text}</p>`;
-  }
-  if (order.t === 'move')
+    target = order.target != null && unitById(order.target);
+  if (order.t === 'cast') return spellForecast(SPELLS[order.k], target);
+  if (order.t === 'move') {
+    const ground = {
+      wood: 'Forêt : les tirs vous touchent moins bien.',
+      hill: 'Colline : vous toucherez plus facilement une cible plus basse.',
+    }[battle.terr[order.to]];
     return `<p><b>Déplacer</b> ${unit.T.name}</p>
-      <p class="sub">${{ wood: 'Forêt : les tirs vous touchent moins bien.', hill: 'Colline : vous toucherez plus facilement une cible plus basse.' }[battle.terr[order.to]] || 'Se déplacer termine l’action de cette unité.'}</p>`;
-  const steps = order.t === 'attack' ? pathTo(reachable, order.from).length - 1 : 0,
-    attackProfile = profile(
-      battle,
-      unit,
-      target,
-      order.t === 'shoot' ? { ranged: true } : { from: order.from, steps },
-    );
-  let back = '',
-    cost = 0;
-  if (order.t === 'attack') {
-    const pike =
-        hasTrait(target, 'pikes') &&
-        hasTrait(unit, 'charge') &&
-        steps >= 3 &&
-        !target.flee &&
-        target.retal > 0,
-      left = Math.max(0, target.w - attackProfile.exp);
-    if (target.flee || !target.retal) back = 'Pas de riposte.';
-    else {
-      const replyProfile = profile(battle, target, unit, {
-        retal: true,
-        count: pike ? count(target) : Math.ceil(left / target.T.hp),
-      });
-      cost = Math.min(unit.w, replyProfile.exp) * costPerHp(unit);
-      back = pike
-        ? `Les piques frappent d’abord : ${loss(unit, replyProfile.exp)}.`
-        : left
-          ? `Riposte : ${loss(unit, replyProfile.exp)}.`
-          : '';
-    }
+      <p class="sub">${ground || 'Se déplacer termine l’action de cette unité.'}</p>`;
   }
-  return `<p><b>${order.t === 'shoot' ? 'Tirer sur' : 'Attaquer'} ${target.T.name}</b> : ${loss(target, attackProfile.exp)}. ${back} ${verdict(Math.min(target.w, attackProfile.exp) * costPerHp(target), cost)}</p>
-    <p class="sub">${plural(attackProfile.n, 'dé')}, touche sur ${attackProfile.hit}+, sauvegarde ${saveText(attackProfile.save)}${attackProfile.why.length ? ` (${attackProfile.why.join(', ')})` : ''}</p>`;
+  const isShot = order.t === 'shoot',
+    steps = isShot ? 0 : pathTo(reachable, order.from).length - 1,
+    attack = profile(battle, unit, target, isShot ? { ranged: true } : { from: order.from, steps }),
+    reply = isShot ? { text: '', cost: 0 } : replyForecast(unit, target, attack, steps),
+    benefit = Math.min(target.w, attack.exp) * costPerHp(target),
+    why = attack.why.length ? ` (${attack.why.join(', ')})` : '';
+  return `<p><b>${isShot ? 'Tirer sur' : 'Attaquer'} ${target.T.name}</b> : ${likelyLoss(target, attack.exp)}. ${reply.text} ${verdict(benefit, reply.cost)}</p>
+    <p class="sub">${plural(attack.n, 'dé')}, touche sur ${attack.hit}+, sauvegarde ${saveText(attack.save)}${why}</p>`;
 }
+// Losses are counted in fighters, or in hit points for creatures that have several.
+function likelyLoss(unit, expected) {
+  if (expected >= unit.w) return 'destruction probable';
+  if (unit.T.hp > 1) return `${roughly(expected)} point(s) de vie sur ${unit.w}`;
+  return `${roughly(expected)} perte(s) sur ${count(unit)}`;
+}
+function spellForecast(spell, target) {
+  let effects = '';
+  if (spell.dice)
+    effects = ` : ${likelyLoss(target, spellExp(target, spell))}, sauvegarde ${saveText(spellSave(target, spell))}`;
+  return `<p><b>${spell.name}</b> sur ${target.T.name}${effects}</p>
+    <p class="sub">${spell.text}</p>`;
+}
+// What the target will strike back with. Pikes facing a charge strike first, so with all their fighters.
+function replyForecast(unit, target, attack, steps) {
+  if (target.flee || !target.retal) return { text: 'Pas de riposte.', cost: 0 };
+  const pikes = hasTrait(target, 'pikes') && hasTrait(unit, 'charge') && steps >= 3,
+    left = Math.max(0, target.w - attack.exp),
+    reply = profile(battle, target, unit, {
+      retal: true,
+      count: pikes ? count(target) : Math.ceil(left / target.T.hp),
+    }),
+    loss = likelyLoss(unit, reply.exp);
+  let text = '';
+  if (pikes) text = `Les piques frappent d’abord : ${loss}.`;
+  else if (left) text = `Riposte : ${loss}.`;
+  return { text, cost: Math.min(unit.w, reply.exp) * costPerHp(unit) };
+}
+// Compares the value of what is likely gained and lost.
 const verdict = (g, c) =>
   g < 6 && g > c
     ? '<em>Peu d’effet</em>'
@@ -83,33 +84,30 @@ function explainOrder(order) {
     target = order.target != null && unitById(order.target);
   if (order.t === 'cast') return 'c’est le sort le plus utile en ce moment.';
   if (order.t === 'defend') return 'rien de bon à portée. Tenez la position et laissez venir l’ennemi.';
-  if (order.t === 'move')
-    return battle.terr[order.to] === 'hill'
-      ? 'la colline aide à toucher les cibles plus basses.'
-      : Math.min(...alive(battle, 1 - mySide).map(e => dist(e.pos, order.to))) <
-          Math.min(...alive(battle, 1 - mySide).map(e => dist(e.pos, unit.pos)))
-        ? 'rien de bon à attaquer maintenant. Rapprochez-vous sans trop vous exposer.'
-        : 'cette case est moins exposée aux attaques adverses.';
+  if (order.t === 'move') {
+    if (battle.terr[order.to] === 'hill') return 'la colline aide à toucher les cibles plus basses.';
+    const nearestEnemy = hex => Math.min(...alive(battle, 1 - mySide).map(e => dist(e.pos, hex)));
+    return nearestEnemy(order.to) < nearestEnemy(unit.pos)
+      ? 'rien de bon à attaquer maintenant. Rapprochez-vous sans trop vous exposer.'
+      : 'cette case est moins exposée aux attaques adverses.';
+  }
   if (order.t === 'shoot') return 'un tir ne reçoit jamais de riposte, et cette cible est la plus rentable.';
   const steps = pathTo(reachable, order.from).length - 1,
-    attackProfile = profile(battle, unit, target, { from: order.from, steps });
-  return attackProfile.exp >= target.w
-    ? 'vous pouvez détruire cette unité d’un coup.'
-    : target.flee
-      ? 'elle est en fuite et ne ripostera pas.'
-      : attackProfile.charge
-        ? 'vous avez l’élan pour charger.'
-        : attackProfile.why.includes('tenaille')
-          ? 'elle est déjà au contact d’une autre de vos unités, donc plus facile à toucher.'
-          : !target.retal
-            ? 'elle a déjà riposté ce tour-ci.'
-            : target.T.r
-              ? 'au contact, ces tireurs ne pourront plus tirer.'
-              : 'c’est l’attaque la plus rentable à votre portée.';
+    attack = profile(battle, unit, target, { from: order.from, steps });
+  if (attack.exp >= target.w) return 'vous pouvez détruire cette unité d’un coup.';
+  if (target.flee) return 'elle est en fuite et ne ripostera pas.';
+  if (attack.charge) return 'vous avez l’élan pour charger.';
+  // 'tenaille' is one of the reasons listed by profile() in rules/engine.js.
+  if (attack.why.includes('tenaille'))
+    return 'elle est déjà au contact d’une autre de vos unités, donc plus facile à toucher.';
+  if (!target.retal) return 'elle a déjà riposté ce tour-ci.';
+  if (target.T.r) return 'au contact, ces tireurs ne pourront plus tirer.';
+  return 'c’est l’attaque la plus rentable à votre portée.';
 }
 const saveText = s => (s > 6 ? 'impossible' : 'sur ' + s + '+');
 const sameOrder = (a, b) =>
   a && b && a.t === b.t && a.to === b.to && a.from === b.from && a.target === b.target && a.k === b.k;
+// Colours the hexes that can be used, and shows the forecast of the order being pointed at.
 function drawHighlights(order) {
   const p = [],
     add = (i, c, r = HEX - 2) => p.push(`<path class="${c}" d="${hexPath(i, r)}"/>`);
@@ -128,14 +126,9 @@ function drawHighlights(order) {
     if (spell) for (const unit of spellTargets(battle, mySide, spell)) add(unit.pos, 'foe', HEX - 4);
     else {
       for (const i of reachable.keys()) if (i !== battle.cur.pos) add(i, 'can');
-      for (const e of alive(battle, 1 - mySide))
-        if (
-          canShoot(battle, battle.cur)
-            ? dist(battle.cur.pos, e.pos) <= battle.cur.T.r.rng ||
-              NEIGHBOURS[e.pos].some(n => reachable.has(n))
-            : NEIGHBOURS[e.pos].some(n => reachable.has(n))
-        )
-          add(e.pos, 'foe', HEX - 4);
+      const inRange = e => canShoot(battle, battle.cur) && dist(battle.cur.pos, e.pos) <= battle.cur.T.r.rng,
+        inContact = e => NEIGHBOURS[e.pos].some(n => reachable.has(n));
+      for (const e of alive(battle, 1 - mySide)) if (inRange(e) || inContact(e)) add(e.pos, 'foe', HEX - 4);
     }
     if (order) {
       if (order.target != null) {
