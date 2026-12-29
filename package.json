@@ -1,0 +1,12 @@
+{
+  "name": "eogis-conquest",
+  "version": "1.0.0",
+  "description": "A turn-based fantasy strategy game in a single HTML file",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "simulate": "node tools/simulate.mjs"
+  }
+}

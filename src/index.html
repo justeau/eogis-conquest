@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EoGIS Conquest</title>
+<style>/*APP_CSS*/</style>
+</head>
+<body>
+<header>
+  <h1>EoGIS <b>Conquest</b></h1><span id="round"></span>
+  <nav><button id="b-new">Menu</button><button id="b-rules">Guide</button><button id="b-speed" title="Rythme du jeu"></button><button id="b-prefs" class="gear" title="Réglages" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 1h4l.6 3 2.100.9L19.300 3.200l2.800 2.800-1.700 2.600.9 2.100 3 .6v3.400l-3 .6-.9 2.100 1.700 2.600-2.800 2.800-2.600-1.700-2.100.9L14 23h-4l-.6-3-2.100-.9-2.600 1.700-2.800-2.800 1.700-2.600-.9-2.100-3-.6V9.300l3-.6.9-2.100L1.900 6l2.800-2.800 2.600 1.700L9.400 4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><span>Réglages</span></button><button id="b-auto" aria-pressed="false" title="L’ordinateur joue à votre place">Auto</button></nav>
+</header>
+<main>
+  <section id="play">
+    <div id="heroes"><div class="hero" id="h0"></div><div class="hero right" id="h1"></div></div>
+    <div id="coach" hidden></div>
+    <div id="board"></div>
+    <div id="tray" aria-live="polite"></div>
+    <div id="actions"></div>
+  </section>
+  <aside><h2>Ordre de jeu</h2><ol id="queue"></ol><div id="card"></div><h2>Journal</h2><ol id="log"></ol></aside>
+</main>
+<section id="conquest" hidden>
+  <div id="purse"></div><div id="map"></div><div id="panel" aria-live="polite"></div>
+  <div id="orders"><button data-o="realm">Royaume</button><button data-o="advise">Conseil</button><button class="main" data-o="week">Fin de semaine</button></div>
+</section>
+<dialog id="ask"></dialog><dialog id="start"></dialog><dialog id="rules"></dialog><dialog id="end"></dialog><dialog id="prefs"></dialog>
+<script>/*APP_JS*/</script>
+<script type="text/plain" id="licences">
+/*LICENCES*/
+</script>
+</body>
+</html>

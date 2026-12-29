@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+.claude/
+__pycache__/
+# Original pictures, about 116 MB: the prepared ones are in art/
+art/source/

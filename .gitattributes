@@ -1,0 +1,10 @@
+# Built or third-party files: left out of language statistics and diffs
+EoGIS-Conquest.html linguist-generated=true -diff
+src/vendor/** linguist-vendored=true
+*.webp binary
+*.wav binary
+*.jpg binary
+*.woff2 binary
+# Long lines, but written by hand: count them as source code
+src/*.js linguist-generated=false
+src/*.css linguist-generated=false
