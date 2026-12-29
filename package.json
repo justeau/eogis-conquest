@@ -5,8 +5,13 @@
   "license": "MIT",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "node build.mjs",
+    "test": "node --test",
+    "record": "node test/recorded.test.mjs --record",
     "simulate": "node tools/simulate.mjs"
   }
 }

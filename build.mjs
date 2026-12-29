@@ -84,7 +84,9 @@ const join = turn => MODULES.map(n => turn(n, strip(f(n)))).join('\n'),
   wrap = c => `(()=>{'use strict';\n${c}\n})();`,
   fr = wrap(join((n, c) => c)),
   en = wrap(join(english));
-missing();
+const { untranslated, unused } = missing();
+if (untranslated.length) console.log('Texts without English, to add to src/en.mjs:', untranslated);
+if (unused.length) console.log('English texts that nothing uses any more:', unused);
 for (const c of [fr, en]) new Function(c); // stops here on a syntax error or a name declared twice
 parts.APP_JS = `const ART_FILES=${JSON.stringify(files)};
 const LANG=(l=>l==='fr'||l==='en'?l:/^fr/i.test(navigator.language||'')?'fr':'en')((()=>{try{return localStorage.getItem('eogis-conquest.lang')}catch{return null}})());document.documentElement.lang=LANG;

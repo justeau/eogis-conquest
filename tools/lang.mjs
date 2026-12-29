@@ -141,8 +141,8 @@ export function english(file, code) {
   // French puts a space before a colon, English does not.
   return (out + code.slice(p)).replace(/(<\/b>|<\/strong>|\}|\w) : (?=\$\{|<)/g, '$1: ');
 }
-export function missing() {
-  const idle = Object.keys(WORDS).filter(k => !used.has(k));
-  if (left.length || idle.length)
-    console.log('Texts without English:', [...new Set(left)], '\nUnused English:', idle);
-}
+// To call once every file went through english(): texts without a translation, and translations that no text uses.
+export const missing = () => ({
+  untranslated: [...new Set(left)],
+  unused: Object.keys(WORDS).filter(k => !used.has(k)),
+});

@@ -1,5 +1,6 @@
 // The English texts. PHRASES are pieces of code where the order of the words changes: [file, French, English].
-// WORDS are the other texts, exactly as they stand in the source. The build stops when one is missing or no longer used.
+// WORDS are the other texts, exactly as they stand in the source. The build stops when a phrase is
+// no longer in its file, and lists the words that are missing or no longer used.
 export const PHRASES = [
   ['ui/shared.js', "`${n} ${s}${n > 1 ? 's' : ''}`", "`${n} ${n === 1 ? s : PLURALS[s] || s + 's'}`"],
   ['ui/home.js', "plural(won, 'victoire')", "plural(won, 'victory')"],

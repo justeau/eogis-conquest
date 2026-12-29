@@ -30,15 +30,14 @@ There is nothing you have to install, no account, no advertising and no tracking
 
 ## Change it
 
-The source is in `src/`, the prepared pictures and sounds in `art/`. With Node.js installed, rebuild the single file with:
+With Node.js installed, and nothing else:
 
 ```bash
-node build.mjs
+npm run build     # makes the single file from src/ and art/
+npm test          # checks the rules, the translation and the page
 ```
 
-- **Texts:** the source is in French; `src/en.mjs` holds the English. The build lists any text without a translation.
-- **Balance:** `node tools/simulate.mjs` plays the armies against each other and prints the results.
-- **Pictures:** put new originals in `art/source/`, named like the files in `art/`. Preparing them needs Python 3 and Pillow.
+**[The guide](docs/GUIDE.md)** explains how the game is made and how to change it: strength of a unit, texts, spells, lessons, pictures.
 
 ## Licences
 
