@@ -6,10 +6,12 @@ A turn-based fantasy strategy game in a single HTML file. Raise an army, move yo
 
 ## Play
 
-1. **[Download EoGIS-Conquest.html](https://github.com/justeau/eogis-conquest/raw/main/EoGIS-Conquest.html)** (about 9 MB).
-2. Open it in a browser, on a computer or a phone.
+**[Play it online](https://justeau.github.io/eogis-conquest/)**, or keep it on your computer or phone:
 
-There is nothing to install, no account, no advertising and no tracking. It works offline, and your game is saved in your browser. In English and French: the language is the first choice in Settings.
+1. **[Download EoGIS-Conquest.html](https://github.com/justeau/eogis-conquest/releases/latest/download/EoGIS-Conquest.html)** (about 9 MB, latest version).
+2. Open it in a browser.
+
+There is nothing to install, no account, no advertising and no tracking. The downloaded file works offline, and your game is saved in your browser. In English and French: the language is the first choice in Settings.
 
 ## What is in it
 
